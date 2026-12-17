@@ -52,6 +52,9 @@ import com.alifinance.paymaster.data.SettingsRepository
 import com.alifinance.paymaster.data.LegacyStarterImporter
 import com.alifinance.paymaster.data.TransactionFilter
 import com.alifinance.paymaster.data.TransactionRepository
+import com.alifinance.paymaster.migration.paymaster.PaymasterBackupReader
+import com.alifinance.paymaster.migration.paymaster.PaymasterImportManager
+import com.alifinance.paymaster.migration.paymaster.PaymasterImporter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.text.DateFormat
@@ -69,6 +72,7 @@ sealed interface BackupUi {
     data class Failure(val message: String) : BackupUi
     data class ConfirmRestore(val staged: BackupEngine.StagedRestore) : BackupUi
     data object Restored : BackupUi
+    data class ConfirmImport(val prepared: PaymasterImportManager.Prepared) : BackupUi
 }
 
 @HiltViewModel
@@ -77,11 +81,49 @@ class BackupViewModel @Inject constructor(
     private val manager: BackupManager,
     private val transactions: TransactionRepository,
     private val settings: SettingsRepository,
+    private val paymasterImport: PaymasterImportManager,
 ) : ViewModel() {
     var ui by mutableStateOf<BackupUi>(BackupUi.Idle); private set
     var legacyReport by mutableStateOf<String?>(null); private set
+    var paymasterReport by mutableStateOf<String?>(null); private set
 
-    init { viewModelScope.launch { legacyReport = settings.getRaw(LegacyStarterImporter.REPORT_KEY) } }
+    init {
+        viewModelScope.launch {
+            legacyReport = settings.getRaw(LegacyStarterImporter.REPORT_KEY)
+            paymasterReport = settings.getRaw(PaymasterImportManager.REPORT_KEY)
+        }
+    }
+
+    fun pickPaymaster(uri: Uri) = run {
+        ui = BackupUi.Working
+        viewModelScope.launch {
+            ui = runCatching { paymasterImport.prepare(uri) }.fold({ BackupUi.ConfirmImport(it) }, { BackupUi.Failure(importErrorText(it)) })
+        }
+    }
+
+    fun cancelImport() {
+        (ui as? BackupUi.ConfirmImport)?.let { paymasterImport.discard(it.prepared) }
+        ui = BackupUi.Idle
+    }
+
+    fun confirmImport() {
+        val prepared = (ui as? BackupUi.ConfirmImport)?.prepared ?: return
+        ui = BackupUi.Working
+        viewModelScope.launch {
+            ui = runCatching { paymasterImport.apply(prepared) }.fold({ BackupUi.Restored }, { BackupUi.Failure(errorText(it)) })
+        }
+    }
+
+    private fun importErrorText(t: Throwable): String {
+        val res = when ((t as? PaymasterBackupReader.ReadException)?.code) {
+            PaymasterBackupReader.ReadException.Code.NOT_PAYMASTER_BACKUP, PaymasterBackupReader.ReadException.Code.NO_DATABASE_IN_BACKUP -> R.string.pm_err_not_backup
+            PaymasterBackupReader.ReadException.Code.CANNOT_DECRYPT -> R.string.pm_err_decrypt
+            PaymasterBackupReader.ReadException.Code.TOO_LARGE -> R.string.backup_err_too_large
+            PaymasterBackupReader.ReadException.Code.IO_FAILURE -> R.string.backup_err_io
+            null -> if (t is PaymasterImporter.UnsupportedSourceException || t is android.database.sqlite.SQLiteException) R.string.pm_err_not_backup else return errorText(t)
+        }
+        return context.getString(res)
+    }
 
     fun fileName() = manager.suggestedFileName()
 
@@ -159,6 +201,7 @@ class BackupViewModel @Inject constructor(
 fun BackupScreen(nav: NavController, vm: BackupViewModel = hiltViewModel()) {
     val createDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupEngine.MIME_TYPE)) { uri -> uri?.let(vm::backup) }
     val openDoc = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::pickRestore) }
+    val paymasterDoc = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::pickPaymaster) }
     val csvDoc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri -> uri?.let(vm::exportCsv) }
     val sem = LocalSemantic.current
     val working = vm.ui is BackupUi.Working
@@ -179,12 +222,22 @@ fun BackupScreen(nav: NavController, vm: BackupViewModel = hiltViewModel()) {
                     Icon(Icons.Default.Restore, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.restore_backup))
                 }
             }
+            SectionCard(title = stringResource(R.string.pm_import_title)) {
+                Text(stringResource(R.string.pm_import_desc))
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = { paymasterDoc.launch(arrayOf("*/*")) }, enabled = !working, modifier = Modifier.testTag("import_paymaster")) {
+                    Icon(Icons.Default.Restore, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.pm_import_button))
+                }
+            }
             SectionCard(title = stringResource(R.string.data_export)) {
                 Text(stringResource(R.string.data_export_desc))
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = { csvDoc.launch("paymaster-transactions.csv") }, enabled = !working) {
                     Icon(Icons.Default.FileDownload, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.export_csv))
                 }
+            }
+            vm.paymasterReport?.let { report ->
+                SectionCard(title = stringResource(R.string.pm_import_report)) { Text(report, style = MaterialTheme.typography.bodySmall) }
             }
             vm.legacyReport?.let { report ->
                 SectionCard(title = stringResource(R.string.legacy_import_report)) { Text(report, style = MaterialTheme.typography.bodySmall) }
@@ -229,6 +282,7 @@ fun BackupScreen(nav: NavController, vm: BackupViewModel = hiltViewModel()) {
                 dismissButton = { TextButton(onClick = vm::cancelRestore) { Text(stringResource(R.string.cancel)) } },
             )
         }
+        is BackupUi.ConfirmImport -> PaymasterImportDialog(s.prepared.report, onConfirm = vm::confirmImport, onCancel = vm::cancelImport)
         BackupUi.Restored -> AlertDialog(
             onDismissRequest = {},
             icon = { Icon(Icons.Default.CheckCircle, null) },

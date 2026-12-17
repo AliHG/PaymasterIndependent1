@@ -16,6 +16,7 @@ It is an independent implementation: no billing, no subscriptions, no entitlemen
 - Goals: target amount and date, monthly amount needed, contributions and withdrawals, automatic and manual completion.
 - Projects: link transactions or dedicate whole accounts to a project, income, expenses, balance, optional project budget, category breakdown.
 - Reports: this month, last month, last 3 months, this or last year, or custom range; category breakdown that filters the monthly trend when tapped; net by year; account balance history; CSV export.
+- Import from Paymaster 9.5: reads its `.pbk` backups or `paymaster.db`, converts accounts, categories, income, expenses, transfers, budgets, goals, projects and recurring rules, shows a per-item report and keeps every account balance exactly as Paymaster showed it.
 - Backup and restore: one `.pmbackup` file with checksums, full validation before anything changes, confirmation, atomic swap and automatic rollback. Details in [docs/BACKUP_AND_MIGRATION.md](docs/BACKUP_AND_MIGRATION.md).
 - Settings: default currency, date format, light/dark/system theme, language, notification switches, hide balances, block screenshots.
 
@@ -69,11 +70,12 @@ app/src/main/java/com/alifinance/paymaster/
   data             repositories, settings, attachments, CSV export, first-run setup and starter import
   domain           pure logic: recurrence, budget periods, goal and project math
   backup           backup engine (format, validation, swap, rollback) and SAF wrapper
+  migration        Paymaster 9.5 backup reader, importer and import report
   work             WorkManager job for schedules and budget alerts, notifications
   feature/*        one package per screen group, each with its ViewModels
   navigation       routes and the bottom navigation
 app/schemas/       exported Room schemas, used by migration tests
-app/src/test/      unit, Robolectric and UI journey tests
+app/src/test/      unit, Robolectric and UI journey tests; test/resources holds Paymaster's table structure for import fixtures
 docs/              reference analysis, schema, backup and migration, test report, limitations
 tools/             string table and generator for values/ and values-ar/
 ```

@@ -8,7 +8,10 @@ The app was built and tested on a Linux machine without hardware virtualization,
 
 ## Features
 
-- No import of Paymaster 9.5 data. The JADX export needed to understand its format was not provided. See REFERENCE_ANALYSIS.md.
+- Paymaster 9.5 import replaces all data in this app; it does not merge into existing records.
+- From Paymaster, these are not imported and are listed in the import report: tag budgets, daily, bi-weekly and quarterly budgets, funds, accounts and categories of other family members, and data that is app state rather than records (SMS parsing rules, widgets, filters, rate tracking). Tags become `#tag` text in the description.
+- Imported goal totals rely on an unverified sign convention for Paymaster's goal history; compare one goal with the original app after importing.
+- Cross-currency transfers that Paymaster saved without a rate get an estimated received amount. Account balances are still exact, because opening balances absorb the difference.
 - No exchange rates. The app is offline, so totals are shown per currency and never converted. Cross-currency transfers ask for both amounts.
 - Budgets, project totals and report charts count only transactions in their own currency. A EUR expense does not count toward an EGP budget.
 - No CSV import. CSV export works for all transactions and for any report range.

@@ -129,6 +129,8 @@ dependencies {
 
     implementation(libs.work.runtime)
     implementation(libs.coroutines.android)
+    // Reads AES-encrypted ZIP backups written by Paymaster 9.5 (migration only).
+    implementation(libs.zip4j)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

@@ -75,4 +75,15 @@ The report (OK or PARTIAL, counts per table, and notes on anything skipped, such
 
 ## Migration from Paymaster 9.5
 
-Not implemented, because the JADX export that would describe its database and backup format was not provided. REFERENCE_ANALYSIS.md lists what that import would need. Nothing is silently dropped: the app simply does not offer this import yet.
+Backup screen, "Import from Paymaster 9.5". Pick a `Paymaster_<date>.pbk` file (from the phone, Google Drive or anywhere the document picker reaches) or a bare `paymaster.db`.
+
+1. The file is copied into private storage. The original is only read.
+2. `PaymasterBackupReader` opens the AES-256 ZIP with Paymaster's fixed format password and extracts `paymaster.db` to a fixed path. Unknown files, damaged archives and wrong passwords are rejected with a clear message.
+3. `PaymasterImporter` converts it into a brand-new database file (never the live one), counting every record found, imported and skipped, with a reason for each skip. Account opening balances are worked back from Paymaster's live balances, so every balance matches exactly; the report states how many matched.
+4. This app's own settings (theme, language, currency, notifications) are copied into the converted database.
+5. The converted database goes through `BackupEngine.stageDatabase`: integrity, foreign-key and table checks, exactly as for a `.pmbackup`.
+6. A dialog shows the report. Nothing changes unless the user taps "Replace my data". Then the same atomic swap and rollback as a normal restore runs, and the app restarts.
+
+The report is also saved and shown on the Backup screen afterwards. REFERENCE_ANALYSIS.md has the full mapping table and the reasons behind each rule.
+
+Tests: `PaymasterImportTest` (11 tests). See TEST_REPORT.md.

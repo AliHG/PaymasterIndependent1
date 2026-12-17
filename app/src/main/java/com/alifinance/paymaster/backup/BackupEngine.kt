@@ -154,6 +154,30 @@ class BackupEngine(
         }
     }
 
+    /**
+     * Stages a database built outside a .pmbackup file (for example by an importer) so it goes
+     * through the same validation, confirmation, swap and rollback as a normal restore.
+     * The staged copy has no attachments.
+     */
+    fun stageDatabase(database: File): StagedRestore {
+        val dir = freshDir("staging")
+        try {
+            val staged = File(dir, DB_ENTRY)
+            database.copyTo(staged, overwrite = true)
+            File(database.path + "-wal").takeIf { it.exists() }?.copyTo(File(staged.path + "-wal"), overwrite = true)
+            foldWal(staged)
+            File(dir, ATTACHMENTS_DIR).mkdirs()
+            val check = validateDatabase(staged)
+            if (check.userVersion > schemaVersion) throw BackupException(BackupException.Code.NEWER_SCHEMA)
+            val manifest = Manifest(FORMAT_VERSION, check.userVersion, appVersion, nowMillis(), sha256(staged), check.counts, emptyList())
+            return StagedRestore(manifest, dir)
+        } catch (e: BackupException) {
+            dir.deleteRecursively(); throw e
+        } catch (e: Exception) {
+            dir.deleteRecursively(); throw BackupException(BackupException.Code.IO_FAILURE, e.message, e)
+        }
+    }
+
     // ---------------------------------------------------------------- restore
 
     /**
