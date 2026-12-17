@@ -14,6 +14,7 @@
     <string name="amount">Amount</string>
     <string name="amount_received">Amount received</string>
     <string name="app_name" translatable="false">Paymaster Independent</string>
+    <string name="appearance">Appearance</string>
     <string name="archive_account">Archived (hidden from pickers)</string>
     <string name="archive_project">Archived</string>
     <string name="archived">Archived</string>
@@ -22,6 +23,7 @@
     <string name="auto_post_hint">Off: you get a reminder and post it yourself</string>
     <string name="available_credit">Available credit</string>
     <string name="back">Back</string>
+    <string name="background">Background</string>
     <string name="backup_contents">Accounts: %1$d · Transactions: %2$d · Budgets: %3$d · Goals: %4$d · Projects: %5$d · Attachments: %6$d</string>
     <string name="backup_created_at">Created: %1$s</string>
     <string name="backup_done">Backup saved. Transactions: %1$d · Accounts: %2$d</string>
@@ -35,7 +37,6 @@
     <string name="backup_err_too_large">The file is too large.</string>
     <string name="backup_err_unsafe">The backup contains unexpected files and was rejected.</string>
     <string name="backup_restore">Backup &amp; restore</string>
-    <string name="backup_restore_desc">Save all data to a file or restore it</string>
     <string name="balance">Balance</string>
     <string name="balance_history">Balance history</string>
     <string name="budget_categories">Categories</string>
@@ -43,7 +44,6 @@
     <string name="budget_history">Previous periods</string>
     <string name="budget_limit">Limit</string>
     <string name="budgets">Budgets</string>
-    <string name="budgets_desc">Spending limits by category</string>
     <string name="cancel">Cancel</string>
     <string name="cat_bills">Bills</string>
     <string name="cat_business">Business</string>
@@ -59,15 +59,17 @@
     <string name="cat_shopping">Shopping</string>
     <string name="cat_transport">Transport</string>
     <string name="categories">Categories</string>
-    <string name="categories_desc">Income and expense categories</string>
     <string name="category">Category</string>
     <string name="category_breakdown">By category</string>
+    <string name="category_details">Category</string>
     <string name="channel_budgets">Budget alerts</string>
     <string name="channel_scheduled">Scheduled transactions</string>
+    <string name="choose_category">Choose a category</string>
     <string name="clear">Clear</string>
     <string name="clear_filter">Show all categories</string>
     <string name="clear_filters">Clear filters</string>
     <string name="color">Color</string>
+    <string name="comment">Comment</string>
     <string name="confirm_restore_msg">All current accounts, transactions and settings on this device will be replaced by the backup. A copy of the current data is kept until the next restore.</string>
     <string name="confirm_restore_title">Replace your data?</string>
     <string name="contribute">Add money</string>
@@ -105,6 +107,7 @@
     <string name="delete_transaction_title">Delete transaction?</string>
     <string name="description">Description</string>
     <string name="done">Done</string>
+    <string name="duplicate">Duplicate</string>
     <string name="edit">Edit</string>
     <string name="edit_account">Edit account</string>
     <string name="edit_budget">Edit budget</string>
@@ -148,6 +151,9 @@
     <string name="export_csv">Export CSV</string>
     <string name="export_done">Export complete. Transactions: %1$d</string>
     <string name="export_failed">Export failed. %1$s</string>
+    <string name="features_all_included">Every feature is included. There is no subscription, trial or usage limit.</string>
+    <string name="features_list">Accounts, transactions, scheduled transactions, budgets, charts, goals and projects are unlimited.</string>
+    <string name="features_title">Features</string>
     <string name="filters">Filters</string>
     <string name="freq_daily">Daily</string>
     <string name="freq_monthly">Monthly</string>
@@ -157,9 +163,9 @@
     <string name="from">From</string>
     <string name="from_account">From account</string>
     <string name="general">General</string>
+    <string name="get_started">Get started</string>
     <string name="goal_completed">Goal reached</string>
     <string name="goals">Goals</string>
-    <string name="goals_desc">Savings targets</string>
     <string name="hide_balances">Hide balances</string>
     <string name="hide_balances_desc">Balances show as dots until tapped</string>
     <string name="include_in_total">Include in total balance</string>
@@ -172,6 +178,7 @@
     <string name="legacy_import_report">Import from earlier version</string>
     <string name="mark_complete">Mark as complete</string>
     <string name="max_occurrences">Stop after (times, optional)</string>
+    <string name="menu">Menu</string>
     <string name="monthly">Month</string>
     <string name="monthly_needed">%1$s per month needed</string>
     <string name="monthly_trend">Monthly trend</string>
@@ -179,9 +186,10 @@
     <string name="more_options">More options</string>
     <string name="name">Name</string>
     <string name="nav_accounts">Accounts</string>
+    <string name="nav_charts">Charts</string>
     <string name="nav_dashboard">Home</string>
-    <string name="nav_more">More</string>
-    <string name="nav_reports">Reports</string>
+    <string name="nav_data">Backup &amp; data</string>
+    <string name="nav_scheduled">Scheduled transactions</string>
     <string name="nav_transactions">Transactions</string>
     <string name="need_account_msg">Transactions belong to an account. Create one first.</string>
     <string name="need_account_title">Add an account first</string>
@@ -212,6 +220,12 @@
     <string name="notify_scheduled">Scheduled transactions</string>
     <string name="notify_scheduled_desc">When a scheduled transaction is posted or due</string>
     <string name="ok">OK</string>
+    <string name="onb1_msg">Cash, cards and bank accounts in any currency, with balances that update as you record transactions.</string>
+    <string name="onb1_title">All your accounts in one place</string>
+    <string name="onb2_msg">Scheduled transactions, budgets and goals keep upcoming payments and savings in view.</string>
+    <string name="onb2_title">Plan ahead</string>
+    <string name="onb3_msg">No account and no cloud. Make backups to a file and restore them whenever you need.</string>
+    <string name="onb3_title">Your data stays on this phone</string>
     <string name="opening_balance">Opening balance</string>
     <string name="overspent_by">Over by %1$s</string>
     <string name="pause">Pause</string>
@@ -264,8 +278,6 @@
     <string name="project_hint">Link transactions from the transaction form, or dedicate an account to the project in the account settings.</string>
     <string name="project_report">Project report</string>
     <string name="projects">Projects</string>
-    <string name="projects_desc">Group money by project</string>
-    <string name="recent_transactions">Recent transactions</string>
     <string name="remaining_amount">%1$s left</string>
     <string name="remove">Remove</string>
     <string name="reopen_goal">Reopen goal</string>
@@ -290,15 +302,20 @@
     <string name="schedule_posted">Transaction posted.</string>
     <string name="schedule_skipped">Next occurrence skipped.</string>
     <string name="scheduled">Scheduled</string>
-    <string name="scheduled_desc">Recurring income, bills and transfers</string>
     <string name="scheduled_transaction">Scheduled transaction</string>
+    <string name="search">Search</string>
     <string name="search_transactions">Search notes, categories, accounts</string>
     <string name="secure_screen">Block screenshots</string>
     <string name="secure_screen_desc">Also hides the app in the recent apps screen</string>
     <string name="see_all">See all</string>
     <string name="settings">Settings</string>
-    <string name="settings_desc">Currency, theme, language, privacy</string>
+    <string name="skip">Skip</string>
     <string name="skip_next">Skip next</string>
+    <string name="sort">Sort</string>
+    <string name="sort_amount_asc">Smallest amount first</string>
+    <string name="sort_amount_desc">Largest amount first</string>
+    <string name="sort_date_asc">Oldest first</string>
+    <string name="sort_date_desc">Newest first</string>
     <string name="spent_of">%1$s of %2$s</string>
     <string name="start_date">Start date</string>
     <string name="sub_fuel">Fuel</string>
@@ -309,6 +326,7 @@
     <string name="sub_restaurants">Restaurants</string>
     <string name="sub_taxi">Taxi</string>
     <string name="sub_utilities">Utilities</string>
+    <string name="subcategories">Subcategories</string>
     <string name="subcategory">Subcategory</string>
     <string name="summary">Summary</string>
     <string name="summary_filtered_hint">Figures are limited to the selected category.</string>
@@ -320,11 +338,14 @@
     <string name="theme">Theme</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_light">Light</string>
+    <string name="this_category_total">Total this month</string>
     <string name="this_month">This month</string>
     <string name="this_year">This year</string>
     <string name="to">To</string>
     <string name="to_account">To account</string>
+    <string name="today">Today</string>
     <string name="total_balance">Total balance</string>
+    <string name="transaction_details">Transaction</string>
     <string name="transactions_this_period">Transactions this period</string>
     <string name="transfer">Transfer</string>
     <string name="transfer_from">Transfer from %1$s</string>
@@ -342,6 +363,7 @@
     <string name="withdraw">Withdraw</string>
     <string name="yearly">Year</string>
     <string name="yearly_trend">Net by year</string>
+    <string name="yesterday">Yesterday</string>
     <plurals name="every_n_days">
         <item quantity="one">Every %1$d day</item>
         <item quantity="other">Every %1$d days</item>
