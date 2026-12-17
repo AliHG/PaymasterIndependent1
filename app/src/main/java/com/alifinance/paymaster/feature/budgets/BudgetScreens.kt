@@ -1,0 +1,334 @@
+package com.alifinance.paymaster.feature.budgets
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.NavController
+import com.alifinance.paymaster.R
+import com.alifinance.paymaster.core.common.Money
+import com.alifinance.paymaster.core.database.entity.BudgetEntity
+import com.alifinance.paymaster.core.database.entity.BudgetPeriod
+import com.alifinance.paymaster.core.database.entity.CategoryEntity
+import com.alifinance.paymaster.core.database.entity.CategoryKind
+import com.alifinance.paymaster.core.database.entity.ProjectEntity
+import com.alifinance.paymaster.core.database.entity.TransactionType
+import com.alifinance.paymaster.core.database.model.TransactionRow
+import com.alifinance.paymaster.core.ui.AmountText
+import com.alifinance.paymaster.core.ui.AppScaffold
+import com.alifinance.paymaster.core.ui.ConfirmDialog
+import com.alifinance.paymaster.core.ui.CurrencyChoices
+import com.alifinance.paymaster.core.ui.DateField
+import com.alifinance.paymaster.core.ui.EmptyState
+import com.alifinance.paymaster.core.ui.LoadingState
+import com.alifinance.paymaster.core.ui.LocalSemantic
+import com.alifinance.paymaster.core.ui.MoneyField
+import com.alifinance.paymaster.core.ui.ProgressLine
+import com.alifinance.paymaster.core.ui.SectionCard
+import com.alifinance.paymaster.core.ui.Selector
+import com.alifinance.paymaster.core.ui.messageRes
+import com.alifinance.paymaster.core.ui.rememberDateFormatter
+import com.alifinance.paymaster.data.BudgetOverview
+import com.alifinance.paymaster.data.BudgetRepository
+import com.alifinance.paymaster.data.CategoryRepository
+import com.alifinance.paymaster.data.ProjectRepository
+import com.alifinance.paymaster.data.SettingsRepository
+import com.alifinance.paymaster.data.TransactionFilter
+import com.alifinance.paymaster.data.TransactionRepository
+import com.alifinance.paymaster.data.ValidationException
+import com.alifinance.paymaster.domain.BudgetState
+import com.alifinance.paymaster.domain.BudgetStatus
+import com.alifinance.paymaster.domain.Clock
+import com.alifinance.paymaster.feature.transactions.transactionList
+import com.alifinance.paymaster.navigation.Routes
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+fun periodRes(p: BudgetPeriod) = when (p) {
+    BudgetPeriod.WEEKLY -> R.string.freq_weekly
+    BudgetPeriod.MONTHLY -> R.string.freq_monthly
+    BudgetPeriod.YEARLY -> R.string.freq_yearly
+    BudgetPeriod.CUSTOM -> R.string.custom_period
+}
+
+@Composable
+fun budgetColor(state: BudgetState): Color = when (state) {
+    BudgetState.OK -> MaterialTheme.colorScheme.primary
+    BudgetState.WARNING -> Color(0xFFF9A825)
+    BudgetState.OVER -> LocalSemantic.current.expense
+}
+
+@HiltViewModel
+class BudgetsViewModel @Inject constructor(repo: BudgetRepository, transactions: TransactionRepository) : ViewModel() {
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val budgets: StateFlow<List<BudgetOverview>?> =
+        combine(repo.observeBudgets(), repo.observeLinks(), transactions.observeChanges()) { b, l, _ -> b to l }
+            .mapLatest { (b, l) -> repo.overview(b, l) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+}
+
+@Composable
+fun BudgetStatusBlock(budget: BudgetEntity, status: BudgetStatus) {
+    val fmt = rememberDateFormatter()
+    val state = status.state(budget.alertPercent)
+    val sem = LocalSemantic.current
+    Text("${status.period.start.format(fmt)} – ${status.period.end.format(fmt)}", style = MaterialTheme.typography.bodySmall)
+    Spacer(Modifier.height(6.dp))
+    ProgressLine(Money.progress(status.spentMinor, status.limitMinor), budgetColor(state))
+    Spacer(Modifier.height(6.dp))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.spent_of, Money.format(status.spentMinor, budget.currencyCode), Money.format(status.limitMinor, budget.currencyCode)),
+            Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+        )
+        Text("${status.percent}%", style = MaterialTheme.typography.labelLarge, color = budgetColor(state))
+    }
+    if (status.remainingMinor >= 0) {
+        Text(stringResource(R.string.remaining_amount, Money.format(status.remainingMinor, budget.currencyCode)), style = MaterialTheme.typography.bodySmall)
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Warning, null, tint = sem.expense)
+            Text(" " + stringResource(R.string.overspent_by, Money.format(-status.remainingMinor, budget.currencyCode)), color = sem.expense, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+fun BudgetsScreen(nav: NavController, vm: BudgetsViewModel = hiltViewModel()) {
+    val budgets by vm.budgets.collectAsStateWithLifecycle()
+    AppScaffold(
+        title = stringResource(R.string.budgets),
+        onBack = { nav.popBackStack() },
+        floatingActionButton = { FloatingActionButton(onClick = { nav.navigate(Routes.budgetEdit()) }, Modifier.testTag("add_budget")) { Icon(Icons.Default.Add, stringResource(R.string.add)) } },
+    ) { padding ->
+        val l = budgets
+        when {
+            l == null -> LoadingState(Modifier.padding(padding))
+            l.isEmpty() -> EmptyState(Icons.Default.PieChart, R.string.empty_budgets_title, R.string.empty_budgets_msg, Modifier.padding(padding))
+            else -> LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 88.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(l, key = { it.budget.id }) { o ->
+                    SectionCard(title = o.budget.name, onClick = { nav.navigate(Routes.budget(o.budget.id)) }) {
+                        Text(stringResource(periodRes(o.budget.period)), style = MaterialTheme.typography.labelMedium)
+                        BudgetStatusBlock(o.budget, o.status)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@HiltViewModel
+class BudgetEditViewModel @Inject constructor(
+    handle: SavedStateHandle,
+    private val repo: BudgetRepository,
+    categories: CategoryRepository,
+    projects: ProjectRepository,
+    settings: SettingsRepository,
+    clock: Clock,
+) : ViewModel() {
+    private val id: Long = handle["id"] ?: 0L
+    val isNew = id == 0L
+    var loaded by mutableStateOf(false); private set
+    var name by mutableStateOf("")
+    var amount by mutableStateOf("")
+    var currency by mutableStateOf("EGP")
+    var period by mutableStateOf(BudgetPeriod.MONTHLY)
+    var startDate by mutableStateOf(clock.today().withDayOfMonth(1))
+    var endDate by mutableStateOf<java.time.LocalDate?>(null)
+    var alertPercent by mutableStateOf(80f)
+    var projectId by mutableStateOf<Long?>(null)
+    val selectedCategories = mutableStateListOf<Long>()
+    var error by mutableStateOf<Throwable?>(null)
+    private var original: BudgetEntity? = null
+    private val _done = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
+    val done = _done.asSharedFlow()
+
+    val expenseCategories: StateFlow<List<CategoryEntity>> = categories.observeCategories()
+        .mapLatest { l -> l.filter { it.kind == CategoryKind.EXPENSE && !it.archived } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val projects: StateFlow<List<ProjectEntity>> = projects.observeActive().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    init {
+        viewModelScope.launch {
+            val b = repo.get(id)
+            if (b != null) {
+                original = b
+                name = b.name; amount = Money.toInput(b.amountMinor, b.currencyCode); currency = b.currencyCode
+                period = b.period; startDate = b.startDate; endDate = b.endDate; alertPercent = b.alertPercent.toFloat()
+                projectId = b.projectId
+                selectedCategories.addAll(repo.categoryIds(id))
+            } else {
+                currency = settings.current().defaultCurrency
+            }
+            loaded = true
+        }
+    }
+
+    fun toggle(catId: Long) { if (catId in selectedCategories) selectedCategories.remove(catId) else selectedCategories.add(catId) }
+
+    fun save() = viewModelScope.launch {
+        error = null
+        try {
+            val minor = Money.parse(amount, currency) ?: throw ValidationException(ValidationException.Reason.AMOUNT_REQUIRED)
+            val base = original ?: BudgetEntity(name = name, amountMinor = minor, currencyCode = currency, period = period, startDate = startDate)
+            repo.save(
+                base.copy(name = name, amountMinor = minor, currencyCode = currency, period = period, startDate = startDate, endDate = endDate,
+                    alertPercent = alertPercent.toInt(), projectId = projectId),
+                selectedCategories.toList(),
+            )
+            _done.tryEmit(false)
+        } catch (e: Exception) { error = e }
+    }
+
+    fun delete() = viewModelScope.launch { repo.delete(id); _done.tryEmit(true) }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun BudgetEditScreen(nav: NavController, vm: BudgetEditViewModel = hiltViewModel()) {
+    val categories by vm.expenseCategories.collectAsStateWithLifecycle()
+    val projects by vm.projects.collectAsStateWithLifecycle()
+    var confirmDelete by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { vm.done.collect { deleted -> if (deleted) nav.popBackStack(Routes.BUDGETS, false) else nav.popBackStack() } }
+    AppScaffold(
+        title = stringResource(if (vm.isNew) R.string.new_budget else R.string.edit_budget),
+        onBack = { nav.popBackStack() },
+        actions = { if (!vm.isNew) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) } },
+    ) { padding ->
+        if (!vm.loaded) { LoadingState(Modifier.padding(padding)); return@AppScaffold }
+        Column(Modifier.padding(padding).padding(16.dp).imePadding().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedTextField(vm.name, { vm.name = it }, label = { Text(stringResource(R.string.name)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("budget_name"))
+            MoneyField(vm.amount, { vm.amount = it }, stringResource(R.string.budget_limit), vm.currency, Modifier.testTag("budget_amount"))
+            Selector(stringResource(R.string.currency), CurrencyChoices, vm.currency, { it }, { vm.currency = it })
+            Selector(stringResource(R.string.period), BudgetPeriod.entries, vm.period, { stringResource(periodRes(it)) }, { vm.period = it })
+            DateField(stringResource(R.string.start_date), vm.startDate, { it?.let { d -> vm.startDate = d } })
+            if (vm.period == BudgetPeriod.CUSTOM) DateField(stringResource(R.string.end_date), vm.endDate, { vm.endDate = it })
+            Text(stringResource(R.string.alert_at_percent, vm.alertPercent.toInt()))
+            Slider(vm.alertPercent, { vm.alertPercent = it }, valueRange = 10f..100f, steps = 17)
+            if (projects.isNotEmpty()) Selector(stringResource(R.string.project), projects, projects.firstOrNull { it.id == vm.projectId }, { it.name },
+                { vm.projectId = it.id }, noneLabel = stringResource(R.string.all_projects), onNone = { vm.projectId = null })
+            Text(stringResource(R.string.budget_categories), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.budget_categories_hint), style = MaterialTheme.typography.bodySmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                categories.forEach { c -> FilterChip(c.id in vm.selectedCategories, { vm.toggle(c.id) }, { Text(c.name) }) }
+            }
+            vm.error?.let { Text(stringResource(it.messageRes()), color = MaterialTheme.colorScheme.error) }
+            Button(onClick = { vm.save() }, modifier = Modifier.fillMaxWidth().testTag("save")) { Text(stringResource(R.string.save)) }
+        }
+    }
+    if (confirmDelete) ConfirmDialog(stringResource(R.string.delete_budget_title), stringResource(R.string.delete_budget_msg), onConfirm = { vm.delete() }, onDismiss = { confirmDelete = false })
+}
+
+data class BudgetDetail(val budget: BudgetEntity, val history: List<BudgetStatus>, val rows: List<TransactionRow>)
+
+@HiltViewModel
+class BudgetDetailViewModel @Inject constructor(
+    handle: SavedStateHandle,
+    private val repo: BudgetRepository,
+    private val transactions: TransactionRepository,
+) : ViewModel() {
+    val id: Long = checkNotNull(handle["id"])
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val detail: StateFlow<BudgetDetail?> = combine(repo.observeBudgets(), repo.observeLinks(), transactions.observeChanges()) { b, _, _ -> b }
+        .mapLatest { list ->
+            val b = list.firstOrNull { it.id == id } ?: return@mapLatest null
+            val history = repo.history(id, 12)
+            val cats = repo.categoryIds(id).toSet()
+            val current = history.first().period
+            val rows = transactions.rows(TransactionFilter(types = setOf(TransactionType.EXPENSE), from = current.start, to = current.end, projectId = b.projectId))
+                .filter { it.currencyCode == b.currencyCode && (cats.isEmpty() || it.categoryId in cats) }
+            BudgetDetail(b, history, rows)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+}
+
+@Composable
+fun BudgetDetailScreen(nav: NavController, vm: BudgetDetailViewModel = hiltViewModel()) {
+    val d by vm.detail.collectAsStateWithLifecycle()
+    val fmt = rememberDateFormatter()
+    AppScaffold(
+        title = d?.budget?.name ?: "",
+        onBack = { nav.popBackStack() },
+        actions = { IconButton(onClick = { nav.navigate(Routes.budgetEdit(vm.id)) }) { Icon(Icons.Default.Edit, stringResource(R.string.edit)) } },
+    ) { padding ->
+        val detail = d ?: run { LoadingState(Modifier.padding(padding)); return@AppScaffold }
+        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
+            item {
+                SectionCard(Modifier.padding(16.dp), title = stringResource(R.string.current_period)) {
+                    BudgetStatusBlock(detail.budget, detail.history.first())
+                }
+            }
+            if (detail.history.size > 1) item {
+                SectionCard(Modifier.padding(horizontal = 16.dp), title = stringResource(R.string.budget_history)) {
+                    detail.history.drop(1).forEach { h ->
+                        val state = h.state(detail.budget.alertPercent)
+                        Column(Modifier.padding(vertical = 6.dp)) {
+                            Row {
+                                Text("${h.period.start.format(fmt)} – ${h.period.end.format(fmt)}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                AmountText(h.spentMinor, detail.budget.currencyCode, color = budgetColor(state), style = MaterialTheme.typography.bodySmall)
+                            }
+                            ProgressLine(Money.progress(h.spentMinor, h.limitMinor), budgetColor(state))
+                        }
+                    }
+                }
+            }
+            item { Text(stringResource(R.string.transactions_this_period), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp)) }
+            if (detail.rows.isEmpty()) item { Text(stringResource(R.string.no_expenses_period), Modifier.padding(horizontal = 16.dp)) }
+            transactionList(detail.rows, fmt) { nav.navigate(Routes.txEdit(it.id)) }
+        }
+    }
+}
