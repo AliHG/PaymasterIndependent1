@@ -269,16 +269,22 @@ class BackupEngine(
             db.rawQuery("PRAGMA integrity_check", null).use { c ->
                 if (!c.moveToFirst() || c.getString(0) != "ok") throw BackupException(BackupException.Code.CORRUPT_DATABASE, "integrity")
             }
-            val tables = mutableSetOf<String>()
-            db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null).use { c ->
-                while (c.moveToNext()) tables += c.getString(0)
+            val version = db.rawQuery("PRAGMA user_version", null).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+            // An older backup (version < schemaVersion) hasn't been through Room's migrations yet,
+            // so a table added in a later schema version (e.g. account_groups in v3) is legitimately
+            // absent at this point; migrations run afterwards (see BackupEngine.restore's `prepare`).
+            // Only a database already claiming the current schema version must have every table.
+            if (version >= schemaVersion) {
+                val tables = mutableSetOf<String>()
+                db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null).use { c ->
+                    while (c.moveToNext()) tables += c.getString(0)
+                }
+                val missing = requiredTables.filterNot { it in tables }
+                if (missing.isNotEmpty()) throw BackupException(BackupException.Code.MISSING_TABLES, missing.joinToString())
             }
-            val missing = requiredTables.filterNot { it in tables }
-            if (missing.isNotEmpty()) throw BackupException(BackupException.Code.MISSING_TABLES, missing.joinToString())
             db.rawQuery("PRAGMA foreign_key_check", null).use { c ->
                 if (c.moveToFirst()) throw BackupException(BackupException.Code.FOREIGN_KEY_VIOLATION, c.getString(0))
             }
-            val version = db.rawQuery("PRAGMA user_version", null).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
             val counts = COUNTED_TABLES.associateWith { t ->
                 db.rawQuery("SELECT COUNT(*) FROM $t", null).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
             }

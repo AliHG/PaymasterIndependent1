@@ -41,6 +41,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import com.alifinance.paymaster.R
+import com.alifinance.paymaster.core.ui.PmGlyph
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.Color
 import com.alifinance.paymaster.core.ui.LocalPm
@@ -239,7 +240,7 @@ fun BackupScreen(nav: NavController, vm: BackupViewModel = hiltViewModel()) {
                 Text(stringResource(R.string.data_export_desc))
                 Spacer(Modifier.height(8.dp))
                 PmOutlineButton(onClick = { csvDoc.launch("paymaster-transactions.csv") }, enabled = !working) {
-                    Icon(Icons.Default.FileDownload, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.export_csv))
+                    Icon(PmGlyph.Export, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.export_csv))
                 }
             }
             vm.paymasterReport?.let { report ->

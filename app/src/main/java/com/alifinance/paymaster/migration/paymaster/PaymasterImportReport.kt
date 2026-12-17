@@ -46,6 +46,8 @@ data class PaymasterImportReport(
         SKIPPED_SCHEDULE_ACCOUNT_MISSING,
         /** Unused categories that belong to other family members. */
         SKIPPED_MEMBER_CATEGORIES,
+        /** Icon keys this app has no picture for; kept, and shown with the default look. */
+        ICON_WITHOUT_EQUIVALENT,
     }
 
     fun count(e: Entity): Count = entities[e] ?: Count(0, 0)

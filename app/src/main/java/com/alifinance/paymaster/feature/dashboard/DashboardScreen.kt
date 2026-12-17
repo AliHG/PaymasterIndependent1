@@ -35,6 +35,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
@@ -63,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import com.alifinance.paymaster.R
+import com.alifinance.paymaster.core.ui.PmGlyph
 import com.alifinance.paymaster.core.common.DateRange
 import com.alifinance.paymaster.core.common.Dates
 import com.alifinance.paymaster.core.database.entity.ScheduledTransactionEntity
@@ -93,7 +96,6 @@ import com.alifinance.paymaster.data.ScheduleRepository
 import com.alifinance.paymaster.data.SettingsRepository
 import com.alifinance.paymaster.data.TransactionRepository
 import com.alifinance.paymaster.domain.Clock
-import com.alifinance.paymaster.feature.accounts.accountTypeIcon
 import com.alifinance.paymaster.feature.transactions.TransactionRowItem
 import com.alifinance.paymaster.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -108,6 +110,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 enum class PeriodMode { MONTH, YEAR }
 
@@ -128,6 +131,8 @@ data class DashboardState(
     val trend: List<MonthTypeTotal>,
     val recent: List<TransactionRow>,
     val upcoming: List<ScheduledTransactionEntity>,
+    val accountsExpanded: Boolean,
+    val transactionsExpanded: Boolean,
 )
 
 @HiltViewModel
@@ -135,14 +140,14 @@ class DashboardViewModel @Inject constructor(
     accounts: AccountRepository,
     private val transactions: TransactionRepository,
     schedules: ScheduleRepository,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
     clock: Clock,
 ) : ViewModel() {
     val period = MutableStateFlow(DashboardPeriod(PeriodMode.MONTH, YearMonth.from(clock.today())))
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val state: StateFlow<DashboardState?> = combine(period, settings.settings.map { it.defaultCurrency }) { p, c -> p to c }
-        .flatMapLatest { (p, currency) ->
+    val state: StateFlow<DashboardState?> = combine(period, settings.settings) { p, s -> Triple(p, s.defaultCurrency, s) }
+        .flatMapLatest { (p, currency, s) ->
             val r = p.range
             val t = p.trendRange
             combine(
@@ -152,13 +157,15 @@ class DashboardViewModel @Inject constructor(
                 transactions.observeRecent(8),
                 schedules.observeUpcoming(14),
             ) { (a, tot), cats, trend, recent, upcoming ->
-                DashboardState(currency, p, a, tot, cats, trend, recent, upcoming)
+                DashboardState(currency, p, a, tot, cats, trend, recent, upcoming, s.dashboardAccountsExpanded, s.dashboardTransactionsExpanded)
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     fun setMode(m: PeriodMode) = period.update { it.copy(mode = m) }
     fun shift(n: Long) = period.update { it.shift(n) }
+    fun toggleAccountsExpanded() = viewModelScope.launch { settings.setDashboardAccountsExpanded(!(state.value?.accountsExpanded ?: true)) }
+    fun toggleTransactionsExpanded() = viewModelScope.launch { settings.setDashboardTransactionsExpanded(!(state.value?.transactionsExpanded ?: true)) }
 }
 
 @Composable
@@ -166,10 +173,10 @@ fun DashboardScreen(nav: NavController, vm: DashboardViewModel = hiltViewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     AppScaffold(
         title = stringResource(R.string.nav_dashboard),
-        actions = { IconButton(onClick = { nav.navigate(Routes.TRANSACTIONS) }) { Icon(Icons.Default.Search, stringResource(R.string.search)) } },
+        actions = { IconButton(onClick = { nav.navigate(Routes.TRANSACTIONS) }) { Icon(PmGlyph.Search, stringResource(R.string.search)) } },
         floatingActionButton = {
             PmFab(onClick = { nav.navigate(Routes.txEdit()) }, modifier = Modifier.testTag("dashboard_add")) {
-                Icon(Icons.Default.Add, stringResource(R.string.add_transaction))
+                Icon(PmGlyph.Add, stringResource(R.string.add_transaction))
             }
         },
     ) { padding ->
@@ -198,19 +205,27 @@ private fun DashboardContent(s: DashboardState, nav: NavController, vm: Dashboar
     val inset = Modifier.padding(horizontal = PmDimens.cardInset)
     LazyColumn(modifier.fillMaxSize().testTag("dashboard_list"), contentPadding = PaddingValues(bottom = 96.dp)) {
         item {
-            PmSectionHeader(stringResource(R.string.nav_accounts), Icons.Default.AccountBalanceWallet, inset.clickable { nav.navigate(Routes.ACCOUNTS) })
-            PmCard(inset) {
-                AccountTotals(s.accounts, s.currency)
-                s.accounts.take(6).forEach { a -> AccountRowItem(a) { nav.navigate(Routes.account(a.account.id)) } }
-                if (s.accounts.size > 6) SeeAll { nav.navigate(Routes.ACCOUNTS) }
+            PmSectionHeader(stringResource(R.string.nav_accounts), Icons.Default.AccountBalanceWallet, inset.clickable { nav.navigate(Routes.ACCOUNTS) }) {
+                CollapseChevron(s.accountsExpanded, R.string.nav_accounts, Modifier.testTag("accounts_section")) { vm.toggleAccountsExpanded() }
+            }
+            if (s.accountsExpanded) {
+                PmCard(inset) {
+                    AccountTotals(s.accounts, s.currency)
+                    s.accounts.take(6).forEach { a -> AccountRowItem(a) { nav.navigate(Routes.account(a.account.id)) } }
+                    if (s.accounts.size > 6) SeeAll { nav.navigate(Routes.ACCOUNTS) }
+                }
             }
         }
         item {
-            PmSectionHeader(stringResource(R.string.nav_transactions), Icons.AutoMirrored.Filled.ReceiptLong, inset.clickable { nav.navigate(Routes.TRANSACTIONS) })
-            PmCard(inset) {
-                if (s.recent.isEmpty()) Text(stringResource(R.string.empty_tx_msg), color = pm.textSecondary, modifier = Modifier.padding(12.dp))
-                s.recent.forEach { r -> TransactionRowItem(r, showDate = true) { nav.navigate(Routes.transaction(r.id)) } }
-                SeeAll { nav.navigate(Routes.TRANSACTIONS) }
+            PmSectionHeader(stringResource(R.string.nav_transactions), Icons.AutoMirrored.Filled.ReceiptLong, inset.clickable { nav.navigate(Routes.TRANSACTIONS) }) {
+                CollapseChevron(s.transactionsExpanded, R.string.nav_transactions, Modifier.testTag("transactions_section")) { vm.toggleTransactionsExpanded() }
+            }
+            if (s.transactionsExpanded) {
+                PmCard(inset) {
+                    if (s.recent.isEmpty()) Text(stringResource(R.string.empty_tx_msg), color = pm.textSecondary, modifier = Modifier.padding(12.dp))
+                    s.recent.forEach { r -> TransactionRowItem(r, showDate = true) { nav.navigate(Routes.transaction(r.id)) } }
+                    SeeAll { nav.navigate(Routes.TRANSACTIONS) }
+                }
             }
         }
         if (s.upcoming.isNotEmpty()) item {
@@ -294,6 +309,18 @@ private fun DashboardContent(s: DashboardState, nav: NavController, vm: Dashboar
                 }
             }
         }
+    }
+}
+
+/** Chevron toggle for a collapsible dashboard section, matching the Flying Colors home-screen pattern. */
+@Composable
+private fun CollapseChevron(expanded: Boolean, titleRes: Int, modifier: Modifier = Modifier, onToggle: () -> Unit) {
+    val title = stringResource(titleRes)
+    IconButton(onClick = onToggle, modifier = modifier) {
+        Icon(
+            if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+            contentDescription = stringResource(if (expanded) R.string.collapse else R.string.expand) + " " + title,
+        )
     }
 }
 

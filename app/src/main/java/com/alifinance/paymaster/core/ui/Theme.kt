@@ -11,7 +11,11 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.imageResource
+import com.alifinance.paymaster.R
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -86,41 +90,50 @@ object PmDimens {
 }
 
 /** Full-window backgrounds the user can pick, like Paymaster's background themes. */
-enum class PmBackground(val stops: List<Long>, val radial: Boolean = false) {
-    GREEN(listOf(0xFF468167, 0xFF457C6F, 0xFF2C5A7C, 0xFF28567A)),
-    AMETHYST(listOf(0xFF2B1B55, 0xFF4A2A7E, 0xFF5B3391, 0xFF2E1C5C)),
-    BLUE(listOf(0xFF0C34A3, 0xFF2A8FDF, 0xFF3091E0, 0xFF1144BA)),
-    TURQUOISE(listOf(0xFF14375D, 0xFF1D8DBF, 0xFF3487B9, 0xFF195C86)),
-    VIOLET(listOf(0xFF4E3DA7, 0xFF674CA9, 0xFF7F67B1, 0xFF7F69B1)),
-    DENIM(listOf(0xFF0A517F, 0xFF416693, 0xFF506695, 0xFF8F698E)),
-    PLUM(listOf(0xFF6B3A69, 0xFFB76E8A, 0xFFB16A7E, 0xFF823F6B)),
-    FLAME(listOf(0xFFBB4F2B, 0xFFD26F2E, 0xFFDC7A3B, 0xFFB53836)),
-    LIME(listOf(0xFF1F4617, 0xFF33601D, 0xFF597A29, 0xFF6A8220)),
-    MOTION(listOf(0xFF04095D, 0xFF16107A, 0xFF6C136F, 0xFF6A091C)),
-    GRAPHITE(listOf(0xFF27282A, 0xFF333438, 0xFF565759, 0xFF454547)),
-    CHARCOAL(listOf(0xFF121318, 0xFF4C5155, 0xFF585858, 0xFF6A6E6F)),
-    RADIAL_INDIGO(listOf(0xFF454C9D, 0xFF473275, 0xFF442372), radial = true),
-    RADIAL_CERULEAN(listOf(0xFF616E9A, 0xFF47578B, 0xFF334681), radial = true),
-    RADIAL_EGGPLANT(listOf(0xFF54647D, 0xFF423F6C, 0xFF3E3166), radial = true),
-    RADIAL_PLUM(listOf(0xFF824A63, 0xFF743E5E, 0xFF6E3D52), radial = true),
-    RADIAL_BRONZE(listOf(0xFF8A5236, 0xFF7B442F, 0xFF6E4332), radial = true),
-    RADIAL_STEELBLUE(listOf(0xFF4D597F, 0xFF404B6B, 0xFF3A415D), radial = true);
+/**
+ * Window backgrounds. Each image was generated for this app by tools/backgrounds (same colour moods
+ * as Paymaster's themes, none of its artwork). The two colours are a gradient drawn underneath,
+ * used while the image loads and in places that only need a hint of the theme.
+ */
+enum class PmBackground(@DrawableRes val image: Int, @DrawableRes val thumb: Int, top: Long, bottom: Long) {
+    GREEN(R.drawable.pm_bg_green, R.drawable.pm_bg_green_thumb, 0xFF447d69, 0xFF305574),
+    LIME(R.drawable.pm_bg_lime, R.drawable.pm_bg_lime_thumb, 0xFF275218, 0xFF668226),
+    BLUE(R.drawable.pm_bg_blue, R.drawable.pm_bg_blue_thumb, 0xFF125586, 0xFF1b6091),
+    TURQUOISE(R.drawable.pm_bg_turquoise, R.drawable.pm_bg_turquoise_thumb, 0xFF1553bc, 0xFF1655c7),
+    VIOLET(R.drawable.pm_bg_violet, R.drawable.pm_bg_violet_thumb, 0xFF5b46a6, 0xFF7665ad),
+    DENIM(R.drawable.pm_bg_denim, R.drawable.pm_bg_denim_thumb, 0xFF275782, 0xFF76698f),
+    FLAME(R.drawable.pm_bg_flame, R.drawable.pm_bg_flame_thumb, 0xFFbd542a, 0xFFb83f32),
+    MOTION(R.drawable.pm_bg_motion, R.drawable.pm_bg_motion_thumb, 0xFF060a65, 0xFF720832),
+    WAVES(R.drawable.pm_bg_waves, R.drawable.pm_bg_waves_thumb, 0xFF844371, 0xFF8f476b),
+    RADIAL_BRONZE(R.drawable.pm_bg_radial_bronze, R.drawable.pm_bg_radial_bronze_thumb, 0xFF7a4665, 0xFF7a4e2f),
+    RADIAL_CERULEAN(R.drawable.pm_bg_radial_cerulean, R.drawable.pm_bg_radial_cerulean_thumb, 0xFF5d6a96, 0xFF3e4e82),
+    RADIAL_EGGPLANT(R.drawable.pm_bg_radial_eggplant, R.drawable.pm_bg_radial_eggplant_thumb, 0xFF4f5d77, 0xFF493d6b),
+    RADIAL_INDIGO(R.drawable.pm_bg_radial_indigo, R.drawable.pm_bg_radial_indigo_thumb, 0xFF514d8b, 0xFF452a74),
+    RADIAL_PLUM(R.drawable.pm_bg_radial_plum, R.drawable.pm_bg_radial_plum_thumb, 0xFF7a4665, 0xFF774661),
+    RADIAL_REDVIOLET(R.drawable.pm_bg_radial_redviolet, R.drawable.pm_bg_radial_redviolet_thumb, 0xFF7a4a5f, 0xFF683f51),
+    RADIAL_STEELBLUE(R.drawable.pm_bg_radial_steelblue, R.drawable.pm_bg_radial_steelblue_thumb, 0xFF4a557a, 0xFF3f4868),
+    DARK_1(R.drawable.pm_bg_dark_1, R.drawable.pm_bg_dark_1_thumb, 0xFF3a3d40, 0xFF35373a),
+    DARK_2(R.drawable.pm_bg_dark_2, R.drawable.pm_bg_dark_2_thumb, 0xFF292a2a, 0xFF292a2a),
+    DARK_3(R.drawable.pm_bg_dark_3, R.drawable.pm_bg_dark_3_thumb, 0xFF2b2d2f, 0xFF26292a),
+    DARK_4(R.drawable.pm_bg_dark_4, R.drawable.pm_bg_dark_4_thumb, 0xFF414241, 0xFF434443),
+    DARK_5(R.drawable.pm_bg_dark_5, R.drawable.pm_bg_dark_5_thumb, 0xFF4e5154, 0xFF4b4e51),
+    DARK_6(R.drawable.pm_bg_dark_6, R.drawable.pm_bg_dark_6_thumb, 0xFF4e4e4e, 0xFF525353),
+    DARK_7(R.drawable.pm_bg_dark_7, R.drawable.pm_bg_dark_7_thumb, 0xFF404142, 0xFF3d3e3f),
+    DARK_8(R.drawable.pm_bg_dark_8, R.drawable.pm_bg_dark_8_thumb, 0xFF525458, 0xFF434448);
 
-    val colors: List<Color> get() = stops.map { Color(it) }
+    val colors: List<Color> = listOf(Color(top), Color(bottom))
 
-    fun brush(width: Float, height: Float): Brush = if (radial) {
-        Brush.radialGradient(colors, center = Offset(width / 2f, height * 0.4f), radius = maxOf(width, height) * 0.75f)
-    } else {
-        Brush.verticalGradient(colors, startY = 0f, endY = height)
-    }
-
-    /** Swatch shown in the picker. */
-    fun swatch(): Brush = if (radial) Brush.radialGradient(colors) else Brush.verticalGradient(colors)
+    fun brush(width: Float, height: Float): Brush = Brush.verticalGradient(colors, startY = 0f, endY = height)
 
     companion object {
-        fun of(name: String?): PmBackground = entries.firstOrNull { it.name == name } ?: GREEN
+        /** Earlier versions stored other names; they map to the closest current theme. */
+        private val aliases = mapOf("AMETHYST" to VIOLET, "PLUM" to RADIAL_PLUM, "GRAPHITE" to DARK_1, "CHARCOAL" to DARK_2)
+        fun of(name: String?): PmBackground = entries.firstOrNull { it.name == name } ?: aliases[name] ?: GREEN
     }
 }
+
+/** The selected background, decoded once for the whole app. */
+val LocalPmBackgroundImage = staticCompositionLocalOf<ImageBitmap?> { null }
 
 val LocalAppSettings = staticCompositionLocalOf { AppSettings() }
 val LocalPm = staticCompositionLocalOf { LightPm }
@@ -178,10 +191,12 @@ fun PaymasterTheme(settings: AppSettings, content: @Composable () -> Unit) {
             outline = pm.divider, outlineVariant = pm.divider, error = pm.delete,
         )
     }
+    val background = PmBackground.of(settings.background)
     CompositionLocalProvider(
         LocalAppSettings provides settings,
         LocalPm provides pm,
-        LocalPmBackground provides PmBackground.of(settings.background),
+        LocalPmBackground provides background,
+        LocalPmBackgroundImage provides ImageBitmap.imageResource(background.image),
         LocalSemantic provides Semantic(pm.income, pm.expense),
     ) {
         val r = androidx.compose.foundation.shape.RoundedCornerShape(PmDimens.cardRadius)

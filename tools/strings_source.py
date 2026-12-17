@@ -232,3 +232,23 @@ S.update({
 "duplicate": ("Duplicate", "تكرار"),
 "subcategories": ("Subcategories", "الفئات الفرعية"), "this_category_total": ("Total this month", "الإجمالي هذا الشهر"),
 "choose_category": ("Choose a category", "اختر فئة"), })
+
+# --- Account groups (dividers)
+S.update({
+"account_group": ("Group", "مجموعة"), "add_account_group": ("Add group", "إضافة مجموعة"),
+"group_name_optional": ("Name (optional)", "الاسم (اختياري)"), "show_total": ("Show total", "إظهار الإجمالي"),
+"move_up": ("Move up", "تحريك لأعلى"), "move_down": ("Move down", "تحريك لأسفل"),
+"delete_group_title": ("Delete this group?", "حذف هذه المجموعة؟"),
+"delete_group_msg": ("Its accounts stay; only the group header is removed.", "ستبقى حساباتها؛ تُحذف المجموعة فقط."),
+"group_deleted_undo": ("Group deleted", "تم حذف المجموعة"), "undo": ("Undo", "تراجع"),
+"collapse": ("Collapse", "طي"), "expand": ("Expand", "توسيع"),
+"show_all_accounts": ("Show all accounts", "عرض كل الحسابات"),
+})
+
+S.update({
+"icon": ("Icon", "الأيقونة"), "choose_icon": ("Choose an icon", "اختر أيقونة"), "no_icon": ("No icon", "بلا أيقونة"),
+"pm_note_icon_without_equivalent": ("Icons with no picture in this app, kept and shown with the default look: %1$d", "أيقونات بلا صورة في هذا التطبيق، حُفظت وتظهر بالشكل الافتراضي: %1$d"),
+"open_source_licences": ("Open-source licences", "تراخيص المصادر المفتوحة"),
+"licence_icons": ("Icons: Tabler Icons, MIT License", "الأيقونات: Tabler Icons، رخصة MIT"),
+"licence_backgrounds": ("Backgrounds are generated for this app.", "الخلفيات مولّدة خصيصاً لهذا التطبيق."),
+})

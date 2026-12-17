@@ -56,6 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import com.alifinance.paymaster.R
+import com.alifinance.paymaster.core.ui.PmGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
@@ -165,7 +166,7 @@ fun SchedulesScreen(nav: NavController, vm: SchedulesViewModel = hiltViewModel()
         title = stringResource(R.string.nav_scheduled),
         onBack = { nav.popBackStack() },
         snackbar = snackbar,
-        floatingActionButton = { PmFab(onClick = { nav.navigate(Routes.scheduleEdit()) }) { Icon(Icons.Default.Add, stringResource(R.string.add)) } },
+        floatingActionButton = { PmFab(onClick = { nav.navigate(Routes.scheduleEdit()) }) { Icon(PmGlyph.Add, stringResource(R.string.add)) } },
     ) { padding ->
         val l = list
         when {
@@ -189,7 +190,7 @@ fun SchedulesScreen(nav: NavController, vm: SchedulesViewModel = hiltViewModel()
                     ) {
                         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             val color = when (s.kind) { ScheduleKind.INCOME -> pm.income; ScheduleKind.EXPENSE -> pm.expense; else -> pm.textSecondary }
-                            PmIconBadge(if (s.paused || s.nextDate == null) pm.textMuted else color, icon = if (s.kind == ScheduleKind.TRANSFER) Icons.Default.SwapHoriz else Icons.Default.EventRepeat, size = 36)
+                            PmIconBadge(if (s.paused || s.nextDate == null) pm.textMuted else color, icon = if (s.kind == ScheduleKind.TRANSFER) PmGlyph.Transfer else Icons.Default.EventRepeat, size = 36)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(s.note.ifBlank { stringResource(kindRes(s.kind)) }, color = pm.text, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -197,7 +198,7 @@ fun SchedulesScreen(nav: NavController, vm: SchedulesViewModel = hiltViewModel()
                                 Text(status, color = if (s.paused) pm.edit else pm.textMuted, fontSize = 12.sp)
                             }
                             AmountText(s.amountMinor, cur, color = if (s.kind == ScheduleKind.TRANSFER) pm.text else color)
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options), tint = pm.textSecondary) }
+                            IconButton(onClick = { menu = true }) { Icon(PmGlyph.More, stringResource(R.string.more_options), tint = pm.textSecondary) }
                             DropdownMenu(menu, { menu = false }, containerColor = pm.card) {
                                 if (s.nextDate != null) {
                                     DropdownMenuItem({ Text(stringResource(R.string.post_now)) }, { menu = false; vm.postNow(s.id) })
@@ -316,7 +317,7 @@ fun ScheduleEditScreen(nav: NavController, vm: ScheduleEditViewModel = hiltViewM
     AppScaffold(
         title = stringResource(if (vm.isNew) R.string.new_schedule else R.string.edit_schedule),
         onBack = { nav.popBackStack() },
-        actions = { if (!vm.isNew) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) } },
+        actions = { if (!vm.isNew) IconButton(onClick = { confirmDelete = true }) { Icon(PmGlyph.Delete, stringResource(R.string.delete)) } },
     ) { padding ->
         if (!vm.loaded) { LoadingState(Modifier.padding(padding)); return@AppScaffold }
         PmFormColumn(padding) {

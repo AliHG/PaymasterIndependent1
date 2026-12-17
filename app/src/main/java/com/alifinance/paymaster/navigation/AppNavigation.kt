@@ -61,8 +61,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.alifinance.paymaster.R
 import com.alifinance.paymaster.core.ui.LocalAppSettings
+import com.alifinance.paymaster.core.ui.PmIconCatalog
 import com.alifinance.paymaster.core.ui.LocalDrawerOpener
 import com.alifinance.paymaster.core.ui.LocalPmBackground
+import com.alifinance.paymaster.core.ui.drawBackground
 import com.alifinance.paymaster.core.ui.LocalTopLevel
 import com.alifinance.paymaster.feature.accounts.AccountDetailScreen
 import com.alifinance.paymaster.feature.accounts.AccountEditScreen
@@ -119,21 +121,21 @@ object Routes {
     fun project(id: Long) = "projects/$id"
 }
 
-private data class DrawerItem(val route: String, val label: Int, val icon: ImageVector)
+private data class DrawerItem(val route: String, val label: Int, val icon: Int)
 
 /** Same order as Paymaster's side menu, limited to the sections this app has. */
 private val drawerItems = listOf(
-    DrawerItem(Routes.DASHBOARD, R.string.nav_dashboard, Icons.Default.Home),
-    DrawerItem(Routes.ACCOUNTS, R.string.nav_accounts, Icons.Default.AccountBalanceWallet),
-    DrawerItem(Routes.TRANSACTIONS, R.string.nav_transactions, Icons.AutoMirrored.Filled.ReceiptLong),
-    DrawerItem(Routes.SCHEDULES, R.string.nav_scheduled, Icons.Default.EventRepeat),
-    DrawerItem(Routes.BUDGETS, R.string.budgets, Icons.Default.PieChart),
-    DrawerItem(Routes.REPORTS, R.string.nav_charts, Icons.Default.BarChart),
-    DrawerItem(Routes.CATEGORIES, R.string.categories, Icons.Default.Category),
-    DrawerItem(Routes.PROJECTS, R.string.projects, Icons.Default.Work),
-    DrawerItem(Routes.GOALS, R.string.goals, Icons.Default.Flag),
-    DrawerItem(Routes.BACKUP, R.string.nav_data, Icons.Default.Backup),
-    DrawerItem(Routes.SETTINGS, R.string.settings, Icons.Default.Settings),
+    DrawerItem(Routes.DASHBOARD, R.string.nav_dashboard, PmIconCatalog.Ui.NAV_HOME),
+    DrawerItem(Routes.ACCOUNTS, R.string.nav_accounts, PmIconCatalog.Ui.NAV_ACCOUNTS),
+    DrawerItem(Routes.TRANSACTIONS, R.string.nav_transactions, PmIconCatalog.Ui.NAV_TRANSACTIONS),
+    DrawerItem(Routes.SCHEDULES, R.string.nav_scheduled, PmIconCatalog.Ui.NAV_SCHEDULED),
+    DrawerItem(Routes.BUDGETS, R.string.budgets, PmIconCatalog.Ui.NAV_BUDGETS),
+    DrawerItem(Routes.REPORTS, R.string.nav_charts, PmIconCatalog.Ui.NAV_CHARTS),
+    DrawerItem(Routes.CATEGORIES, R.string.categories, PmIconCatalog.Ui.NAV_CATEGORIES),
+    DrawerItem(Routes.PROJECTS, R.string.projects, PmIconCatalog.Ui.NAV_PROJECTS),
+    DrawerItem(Routes.GOALS, R.string.goals, PmIconCatalog.Ui.NAV_GOALS),
+    DrawerItem(Routes.BACKUP, R.string.nav_data, PmIconCatalog.Ui.NAV_DATA),
+    DrawerItem(Routes.SETTINGS, R.string.settings, PmIconCatalog.Ui.NAV_SETTINGS),
 )
 
 private val topLevelRoutes = drawerItems.map { it.route }.toSet()
@@ -223,13 +225,14 @@ fun AppNavigation(startRoute: String? = null, nav: NavHostController = rememberN
 @Composable
 private fun DrawerContent(current: String?, onSelect: (String) -> Unit) {
     val bg = LocalPmBackground.current
+    val image = com.alifinance.paymaster.core.ui.LocalPmBackgroundImage.current
     ModalDrawerSheet(
         drawerShape = RectangleShape,
         drawerContainerColor = Color.Transparent,
         modifier = Modifier.width(290.dp),
     ) {
         Column(
-            Modifier.fillMaxHeight().drawBehind { drawRect(bg.brush(size.width, size.height)) }
+            Modifier.fillMaxHeight().drawBehind { drawBackground(bg, image) }
                 .background(Color(0x33000000)).statusBarsPadding().verticalScroll(rememberScrollState()),
         ) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp)) {
@@ -246,7 +249,7 @@ private fun DrawerContent(current: String?, onSelect: (String) -> Unit) {
                         .testTag("nav_${item.route}"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(item.icon, null, Modifier.size(22.dp), tint = Color.White)
+                    Icon(androidx.compose.ui.res.painterResource(item.icon), null, Modifier.size(24.dp), tint = Color.White)
                     Spacer(Modifier.width(24.dp))
                     Text(stringResource(item.label), color = Color.White, fontSize = 16.sp, fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal)
                 }

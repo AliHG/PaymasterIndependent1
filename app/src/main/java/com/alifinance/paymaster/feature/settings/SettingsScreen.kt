@@ -23,6 +23,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import com.alifinance.paymaster.BuildConfig
 import com.alifinance.paymaster.R
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import com.alifinance.paymaster.core.ui.PmGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -44,6 +48,7 @@ import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.paint
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.sp
@@ -121,11 +126,12 @@ fun SettingsScreen(nav: NavController, vm: SettingsViewModel = hiltViewModel()) 
                 LazyRow(contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(PmBackground.entries) { b ->
                         Box(
-                            Modifier.size(width = 48.dp, height = 72.dp).clip(RoundedCornerShape(4.dp)).background(b.swatch())
+                            Modifier.size(width = 48.dp, height = 72.dp).clip(RoundedCornerShape(4.dp))
+                                .paint(androidx.compose.ui.res.painterResource(b.thumb), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                                 .then(if (b == current) Modifier.border(3.dp, pm.accent, RoundedCornerShape(4.dp)) else Modifier)
                                 .clickable { vm.background(b) }.testTag("background_${b.name}"),
                             contentAlignment = Alignment.Center,
-                        ) { if (b == current) Icon(Icons.Default.Check, null, tint = Color.White) }
+                        ) { if (b == current) Icon(PmGlyph.Check, null, tint = Color.White) }
                     }
                 }
             }
@@ -161,6 +167,21 @@ fun SettingsScreen(nav: NavController, vm: SettingsViewModel = hiltViewModel()) 
                     Spacer(Modifier.height(4.dp))
                     Text(stringResource(R.string.features_list), color = pm.textSecondary, fontSize = 13.sp)
                 }
+            }
+            var showLicence by remember { mutableStateOf(false) }
+            PmSectionHeader(stringResource(R.string.open_source_licences), null, inset)
+            PmCard(inset.testTag("licences_card")) {
+                PmRow(stringResource(R.string.licence_icons), onClick = { showLicence = true })
+                Text(stringResource(R.string.licence_backgrounds), color = pm.textSecondary, fontSize = 13.sp, modifier = Modifier.padding(12.dp))
+            }
+            if (showLicence) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val text = remember { context.resources.openRawResource(R.raw.tabler_license).bufferedReader().use { it.readText() } }
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { showLicence = false },
+                    confirmButton = { androidx.compose.material3.TextButton(onClick = { showLicence = false }) { Text(stringResource(R.string.ok).uppercase(), color = pm.accent) } },
+                    text = { Text(text, color = pm.text, fontSize = 12.sp, modifier = Modifier.verticalScroll(rememberScrollState())) },
+                )
             }
             Text(
                 stringResource(R.string.version_label, BuildConfig.VERSION_NAME), color = pm.onBackgroundMuted, fontSize = 12.sp,

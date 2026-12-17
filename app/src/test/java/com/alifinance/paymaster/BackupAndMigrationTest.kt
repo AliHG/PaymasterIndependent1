@@ -10,6 +10,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.alifinance.paymaster.backup.BackupEngine
 import com.alifinance.paymaster.backup.BackupEngine.BackupException.Code
 import com.alifinance.paymaster.core.database.AppDatabase
+import com.alifinance.paymaster.core.database.MIGRATION_1_2
 import com.alifinance.paymaster.core.database.entity.AccountEntity
 import com.alifinance.paymaster.core.database.entity.AccountType
 import com.alifinance.paymaster.core.database.entity.TransactionType
@@ -194,7 +195,7 @@ class BackupEngineTest {
         seed(1, 0, "X")
         val bytes = makeBackup()
         val newer = rewrite(bytes) { name, data ->
-            if (name == "manifest.json") String(data).replace("\"schemaVersion\": 1", "\"schemaVersion\": 99").toByteArray() else data
+            if (name == "manifest.json") String(data).also { assertTrue("manifest format changed", it.contains("\"schemaVersion\": ${AppDatabase.VERSION}")) }.replace("\"schemaVersion\": ${AppDatabase.VERSION}", "\"schemaVersion\": 99").toByteArray() else data
         }
         expectCode(Code.NEWER_SCHEMA) { engine().stage(ByteArrayInputStream(newer)) }
     }
@@ -233,6 +234,65 @@ class MigrationTest {
         }
         // Validates every migration up to the current version against the exported JSON schema.
         helper.runMigrationsAndValidate(TEST_DB, AppDatabase.VERSION, true, *AppDatabase.MIGRATIONS).close()
+    }
+
+    @Test fun migration1To2AddsIconColumnsAndKeepsRows() {
+        helper.createDatabase(TEST_DB, 1).apply {
+            execSQL("INSERT INTO accounts (name, type, currency_code, opening_balance_minor, color, include_in_total, archived, sort_order, created_at) VALUES ('Wallet','CASH','EGP',100,0,1,0,0,0)")
+            execSQL("INSERT INTO categories (name, kind, color, archived) VALUES ('Food','EXPENSE',0,0)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(TEST_DB, 2, true, MIGRATION_1_2)
+        db.query("SELECT name, opening_balance_minor, icon FROM accounts").use { c ->
+            assertTrue(c.moveToFirst()); assertEquals("Wallet", c.getString(0)); assertEquals(100L, c.getLong(1)); assertTrue(c.isNull(2))
+        }
+        db.query("SELECT name, icon FROM categories").use { c -> assertTrue(c.moveToFirst()); assertEquals("Food", c.getString(0)); assertTrue(c.isNull(1)) }
+        db.execSQL("UPDATE categories SET icon = 'IC_KEYBORD_FOOD'")
+        db.query("SELECT icon FROM categories").use { c -> c.moveToFirst(); assertEquals("IC_KEYBORD_FOOD", c.getString(0)) }
+        db.close()
+    }
+
+    @Test fun migration2To3CreatesAccountGroupsTableAndKeepsExistingData() {
+        helper.createDatabase(TEST_DB, 2).apply {
+            execSQL("INSERT INTO accounts (name, type, currency_code, opening_balance_minor, color, include_in_total, archived, sort_order, created_at) VALUES ('Wallet','CASH','EGP',100,0,1,0,0,0)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(TEST_DB, 3, true, com.alifinance.paymaster.core.database.MIGRATION_2_3)
+        db.query("SELECT name FROM accounts").use { c -> assertTrue(c.moveToFirst()); assertEquals("Wallet", c.getString(0)) }
+        db.execSQL("INSERT INTO account_groups (name, show_sum, sort_order, closed, created_at) VALUES ('Daily',1,0,0,0)")
+        db.query("SELECT name, show_sum, closed FROM account_groups").use { c ->
+            assertTrue(c.moveToFirst()); assertEquals("Daily", c.getString(0)); assertEquals(1, c.getInt(1)); assertEquals(0, c.getInt(2))
+        }
+        db.close()
+    }
+
+    /** A backup made by app version 2.0.0 (schema 1) restores into schema 2 through Room's migrations. */
+    @Test fun restoringSchema1BackupUpgradesIt() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val root = File(context.cacheDir, "old-backup-${System.nanoTime()}").apply { mkdirs() }
+        helper.createDatabase("v1.db", 1).apply {
+            execSQL("INSERT INTO accounts (name, type, currency_code, opening_balance_minor, color, include_in_total, archived, sort_order, created_at) VALUES ('Old','CASH','EGP',4200,0,1,0,0,0)")
+            close()
+        }
+        val v1 = context.getDatabasePath("v1.db")
+        val liveFile = File(root, "live/paymaster.db").apply { parentFile!!.mkdirs() }
+        var live: AppDatabase? = Room.databaseBuilder(context, AppDatabase::class.java, liveFile.absolutePath).addMigrations(*AppDatabase.MIGRATIONS).build()
+        live!!.openHelper.writableDatabase
+        val engine = BackupEngine(
+            liveFile, File(root, "att").apply { mkdirs() }, File(root, "work"), AppDatabase.VERSION, "t", AppDatabase.REQUIRED_TABLES,
+            withWriteLock = { it() }, closeDatabase = { live?.close(); live = null },
+        )
+        engine.restore(engine.stageDatabase(v1), prepare = { f ->
+            Room.databaseBuilder(context, AppDatabase::class.java, f.absolutePath).addMigrations(*AppDatabase.MIGRATIONS).build()
+                .also { it.openHelper.writableDatabase }.close()
+        })
+        val reopened = Room.databaseBuilder(context, AppDatabase::class.java, liveFile.absolutePath).addMigrations(*AppDatabase.MIGRATIONS).build()
+        val r = reopened.openHelper.readableDatabase
+        assertEquals(AppDatabase.VERSION, r.query("PRAGMA user_version").use { it.moveToFirst(); it.getInt(0) })
+        r.query("SELECT name, opening_balance_minor, icon FROM accounts").use { c ->
+            assertTrue(c.moveToFirst()); assertEquals("Old", c.getString(0)); assertEquals(4200L, c.getLong(1)); assertTrue(c.isNull(2))
+        }
+        reopened.close()
     }
 
     @Test fun foreignKeysAreEnforced() {

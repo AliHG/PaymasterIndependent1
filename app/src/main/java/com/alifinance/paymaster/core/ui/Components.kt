@@ -87,7 +87,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -114,7 +116,24 @@ val LocalTopLevel = compositionLocalOf { false }
 @Composable
 fun PmBackgroundBox(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val bg = LocalPmBackground.current
-    Box(modifier.fillMaxSize().drawBehind { drawRect(bg.brush(size.width, size.height)) }) { content() }
+    val image = LocalPmBackgroundImage.current
+    Box(modifier.fillMaxSize().drawBehind { drawBackground(bg, image) }) { content() }
+}
+
+/** Draws [image] scaled to cover the area (centre crop), over the theme's gradient. */
+fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBackground(bg: PmBackground, image: androidx.compose.ui.graphics.ImageBitmap?) {
+    drawRect(bg.brush(size.width, size.height))
+    if (image == null || size.width <= 0f || size.height <= 0f) return
+    val scale = maxOf(size.width / image.width, size.height / image.height)
+    val srcW = (size.width / scale).toInt().coerceIn(1, image.width)
+    val srcH = (size.height / scale).toInt().coerceIn(1, image.height)
+    drawImage(
+        image,
+        srcOffset = androidx.compose.ui.unit.IntOffset((image.width - srcW) / 2, (image.height - srcH) / 2),
+        srcSize = androidx.compose.ui.unit.IntSize(srcW, srcH),
+        dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
+        filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
+    )
 }
 
 /** Compact toolbar sitting on the background: menu or back, centred white title, actions. */
@@ -134,8 +153,8 @@ fun PmTopBar(
         ) {
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 when {
-                    showMenu -> IconButton(onClick = opener!!, modifier = Modifier.testTag("open_drawer")) { Icon(Icons.Default.Menu, stringResource(R.string.menu)) }
-                    onBack != null -> IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                    showMenu -> IconButton(onClick = opener!!, modifier = Modifier.testTag("open_drawer")) { Icon(PmGlyph.Menu, stringResource(R.string.menu)) }
+                    onBack != null -> IconButton(onClick = onBack) { Icon(PmGlyph.Back, stringResource(R.string.back)) }
                 }
             }
             Text(
@@ -272,7 +291,7 @@ fun PmRow(
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 ProvideTextStyle(TextStyle(color = pm.text, fontSize = 17.sp, textAlign = TextAlign.End)) { value() }
             }
-            if (chevron) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp), tint = pm.textSecondary)
+            if (chevron) Icon(PmGlyph.ChevronEnd, null, Modifier.size(20.dp), tint = pm.textSecondary)
         }
         PmDivider()
     }
@@ -328,9 +347,11 @@ fun PmOutlineButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled:
 
 /** Circular badge with a white glyph: account, category and transaction icons. */
 @Composable
-fun PmIconBadge(color: Color, modifier: Modifier = Modifier, icon: ImageVector? = null, letter: String? = null, size: Int = 30) {
+fun PmIconBadge(color: Color, modifier: Modifier = Modifier, icon: ImageVector? = null, letter: String? = null, size: Int = 30, iconKey: String? = null) {
+    val keyed = iconKey?.let { PmIconCatalog.drawables[it] }
     Box(modifier.size(size.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
         when {
+            keyed != null -> Icon(painterResource(keyed), null, Modifier.size((size * 0.6f).dp), tint = Color.White)
             icon != null -> Icon(icon, null, Modifier.size((size * 0.58f).dp), tint = Color.White)
             letter != null -> Text(badgeLetter(letter), color = Color.White, fontSize = (size * 0.45f).sp, fontWeight = FontWeight.Medium)
         }
@@ -359,7 +380,7 @@ fun PmSearchField(value: String, onValueChange: (String) -> Unit, placeholder: S
             .background(if (onBackground) Color(0x1FFFFFFF) else pm.card).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Default.Search, null, Modifier.size(18.dp), tint = textColor)
+        Icon(PmGlyph.Search, null, Modifier.size(18.dp), tint = textColor)
         Spacer(Modifier.width(8.dp))
         Box(Modifier.weight(1f)) {
             if (value.isEmpty()) Text(placeholder, color = textColor.copy(alpha = 0.7f), fontSize = 15.sp, maxLines = 1)
@@ -578,7 +599,7 @@ fun DateField(label: String, date: LocalDate?, onDate: (LocalDate?) -> Unit, mod
     val pm = LocalPm.current
     PmRow(
         label, modifier, onClick = { open = true }, chevron = false,
-        leading = { Box(Modifier.padding(start = 12.dp)) { Icon(Icons.Default.CalendarMonth, null, Modifier.size(PmDimens.icon), tint = pm.textSecondary) } },
+        leading = { Box(Modifier.padding(start = 12.dp)) { Icon(PmGlyph.Calendar, null, Modifier.size(PmDimens.icon), tint = pm.textSecondary) } },
     ) { Text(date?.format(fmt) ?: stringResource(R.string.none), color = if (date == null) pm.textMuted else pm.text) }
     if (open) PmDatePickerDialog(date, clearable, onDismiss = { open = false }, onDate = onDate)
 }
@@ -699,7 +720,7 @@ private fun PickerRow(label: String, subtitle: String?, selected: Boolean, leadi
             Text(label, color = pm.text, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             subtitle?.let { Text(it, color = pm.textSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
-        if (selected) Icon(Icons.Default.Check, null, tint = pm.accent)
+        if (selected) Icon(PmGlyph.Check, null, tint = pm.accent)
     }
     PmDivider()
 }
@@ -744,9 +765,9 @@ fun ColorDot(color: Color, modifier: Modifier = Modifier, size: Int = 12) {
 fun PeriodNavigator(label: String, onPrev: () -> Unit, onNext: () -> Unit, modifier: Modifier = Modifier) {
     val pm = LocalPm.current
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onPrev) { Icon(Icons.Default.ChevronLeft, stringResource(R.string.previous), tint = pm.onBackground) }
+        IconButton(onClick = onPrev) { Icon(PmGlyph.ChevronStart, stringResource(R.string.previous), tint = pm.onBackground) }
         Text(label, Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 17.sp, color = pm.onBackground)
-        IconButton(onClick = onNext) { Icon(Icons.Default.ChevronRight, stringResource(R.string.next), tint = pm.onBackground) }
+        IconButton(onClick = onNext) { Icon(PmGlyph.ChevronEnd, stringResource(R.string.next), tint = pm.onBackground) }
     }
 }
 
@@ -821,9 +842,90 @@ fun ColorPicker(selected: Int, onSelect: (Int) -> Unit) {
             Box(
                 Modifier.weight(1f).height(28.dp).clip(CircleShape).background(Color(c)).clickable { onSelect(c) },
                 contentAlignment = Alignment.Center,
-            ) { if (c == selected) Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = Color.White) }
+            ) { if (c == selected) Icon(PmGlyph.Check, null, Modifier.size(16.dp), tint = Color.White) }
         }
     }
 }
 
 fun colorOr(value: Int?, fallback: Color): Color = if (value == null || value == 0) fallback else Color(value)
+
+
+/** Menu and toolbar glyphs drawn from Tabler Icons, matching Paymaster's thin line style. */
+object PmGlyph {
+    val Add: ImageVector @Composable get() = ImageVector.vectorResource(PmIconCatalog.Ui.ADD)
+    val Edit: ImageVector @Composable get() = ImageVector.vectorResource(PmIconCatalog.Ui.EDIT)
+    val Delete: ImageVector @Composable get() = ImageVector.vectorResource(PmIconCatalog.Ui.DELETE)
+    val Search: ImageVector @Composable get() = ImageVector.vectorResource(PmIconCatalog.Ui.SEARCH)
+    val Filter: ImageVector @Composable get() = ImageVector.vectorResource(PmIconCatalog.Ui.FILTER)
+    val Sort: ImageVector @Composable get() = ImageVector.vectorResource(PmIconCatalog.Ui.SORT)
+    val Check: ImageVector @Composable get() = ImageVector.vectorResource(PmIconCatalog.Ui.CHECK)
+    val Close: ImageVector @Composable get() = ImageVector.vectorResource(PmIconCatalog.Ui.CLOSE)
+    val Menu: ImageVector @Composable get() = ImageVector.vectorResource(PmIconCatalog.Ui.MENU)
+    val Back: ImageVector @Composable get() = ImageVector.vectorResource(PmIconCatalog.Ui.BACK)
+    val ChevronStart: ImageVector @Composable get() = ImageVector.vectorResource(PmIconCatalog.Ui.CHEVRON_START)
+    val ChevronEnd: ImageVector @Composable get() = ImageVector.vectorResource(PmIconCatalog.Ui.CHEVRON_END)
+    val Calendar: ImageVector @Composable get() = ImageVector.vectorResource(PmIconCatalog.Ui.CALENDAR)
+    val Attach: ImageVector @Composable get() = ImageVector.vectorResource(PmIconCatalog.Ui.ATTACH)
+    val Repeat: ImageVector @Composable get() = ImageVector.vectorResource(PmIconCatalog.Ui.REPEAT)
+    val Transfer: ImageVector @Composable get() = ImageVector.vectorResource(PmIconCatalog.Ui.TRANSFER)
+    val Copy: ImageVector @Composable get() = ImageVector.vectorResource(PmIconCatalog.Ui.COPY)
+    val More: ImageVector @Composable get() = ImageVector.vectorResource(PmIconCatalog.Ui.MORE)
+    val Backspace: ImageVector @Composable get() = ImageVector.vectorResource(PmIconCatalog.Ui.BACKSPACE)
+    val Export: ImageVector @Composable get() = ImageVector.vectorResource(PmIconCatalog.Ui.EXPORT)
+}
+
+/** Grid of icon keys in a bottom sheet; used for category and account icons. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PmIconPickerSheet(title: String, pages: List<List<String>>, selected: String?, color: Color, onPick: (String?) -> Unit, onDismiss: () -> Unit) {
+    val pm = LocalPm.current
+    ModalBottomSheet(
+        onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = PmDimens.cardRadius, topEnd = PmDimens.cardRadius), containerColor = pm.card, dragHandle = null,
+    ) {
+        Text(title, color = pm.text, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(16.dp))
+        PmDivider()
+        androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+            androidx.compose.foundation.lazy.grid.GridCells.Adaptive(56.dp),
+            Modifier.fillMaxWidth().heightIn(max = 520.dp).testTag("icon_picker"),
+            contentPadding = PaddingValues(8.dp),
+        ) {
+            item {
+                IconCell(selected == null, "icon_none", { onPick(null) }) {
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(pm.listItem), contentAlignment = Alignment.Center) {
+                        Text("–", color = pm.textSecondary, fontSize = 18.sp)
+                    }
+                }
+            }
+            pages.flatten().distinct().forEach { key ->
+                item(key = key) { IconCell(key == selected, "icon_$key", { onPick(key) }) { PmIconBadge(color, size = 40, iconKey = key) } }
+            }
+        }
+        Spacer(Modifier.navigationBarsPadding().height(12.dp))
+    }
+}
+
+@Composable
+private fun IconCell(selected: Boolean, tag: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val pm = LocalPm.current
+    Box(
+        Modifier.padding(4.dp).clip(RoundedCornerShape(4.dp))
+            .background(if (selected) pm.listItem else Color.Transparent)
+            .border(if (selected) 2.dp else 0.dp, if (selected) pm.accent else Color.Transparent, RoundedCornerShape(4.dp))
+            .clickable(onClick = onClick).padding(6.dp).testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+/** Default icon for an account with no icon chosen. */
+fun defaultAccountIcon(type: com.alifinance.paymaster.core.database.entity.AccountType): String = when (type) {
+    com.alifinance.paymaster.core.database.entity.AccountType.CASH -> "IC_WALLET"
+    com.alifinance.paymaster.core.database.entity.AccountType.BANK -> "IC_BANK_1"
+    com.alifinance.paymaster.core.database.entity.AccountType.CREDIT -> "IC_BANK_CARD_1"
+    com.alifinance.paymaster.core.database.entity.AccountType.SAVINGS -> "IC_COIN_KEEPER_1"
+    com.alifinance.paymaster.core.database.entity.AccountType.CUSTOM -> "IC_SUITCASE_1"
+}
+
+/** The icon to show for an account: its own choice when it has a picture here, else the type default. */
+fun accountIconKey(a: com.alifinance.paymaster.core.database.entity.AccountEntity): String =
+    a.icon?.takeIf { it in PmIconCatalog.drawables } ?: defaultAccountIcon(a.type)

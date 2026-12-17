@@ -65,6 +65,7 @@ private fun noteRes(n: Note) = when (n) {
     Note.SKIPPED_UNSUPPORTED_SCHEDULE -> R.string.pm_note_schedule_rule
     Note.SKIPPED_SCHEDULE_ACCOUNT_MISSING -> R.string.pm_note_schedule_account
     Note.SKIPPED_MEMBER_CATEGORIES -> R.string.pm_note_member_categories
+    Note.ICON_WITHOUT_EQUIVALENT -> R.string.pm_note_icon_without_equivalent
 }
 
 @Composable

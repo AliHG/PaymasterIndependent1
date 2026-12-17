@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import com.alifinance.paymaster.R
+import com.alifinance.paymaster.core.ui.PmGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -231,7 +232,7 @@ fun ReportsScreen(nav: NavController, vm: ReportsViewModel = hiltViewModel()) {
     AppScaffold(
         title = stringResource(R.string.nav_charts),
         snackbar = snackbar,
-        actions = { IconButton(onClick = { exporter.launch(vm.suggestedName()) }) { Icon(Icons.Default.FileDownload, stringResource(R.string.export_csv)) } },
+        actions = { IconButton(onClick = { exporter.launch(vm.suggestedName()) }) { Icon(PmGlyph.Export, stringResource(R.string.export_csv)) } },
     ) { padding ->
         val d = data ?: run { LoadingState(Modifier.padding(padding)); return@AppScaffold }
         val q = d.query

@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="account">الحساب</string>
+    <string name="account_group">مجموعة</string>
     <string name="account_type">نوع الحساب</string>
     <string name="add">إضافة</string>
     <string name="add_account">إضافة حساب</string>
+    <string name="add_account_group">إضافة مجموعة</string>
     <string name="add_first_account">أضف حسابك الأول</string>
     <string name="add_subcategory">+ فرعية</string>
     <string name="add_transaction">إضافة معاملة</string>
@@ -64,9 +66,11 @@
     <string name="channel_budgets">تنبيهات الميزانية</string>
     <string name="channel_scheduled">المعاملات المجدولة</string>
     <string name="choose_category">اختر فئة</string>
+    <string name="choose_icon">اختر أيقونة</string>
     <string name="clear">مسح</string>
     <string name="clear_filter">عرض كل الفئات</string>
     <string name="clear_filters">مسح عوامل التصفية</string>
+    <string name="collapse">طي</string>
     <string name="color">اللون</string>
     <string name="comment">تعليق</string>
     <string name="confirm_restore_msg">سيتم استبدال كل الحسابات والمعاملات والإعدادات الحالية على هذا الجهاز بمحتوى النسخة. يتم الاحتفاظ بنسخة من البيانات الحالية حتى الاستعادة التالية.</string>
@@ -98,6 +102,8 @@
     <string name="delete_category_title">حذف الفئة؟</string>
     <string name="delete_goal_msg">سيتم حذف الهدف وسجله.</string>
     <string name="delete_goal_title">حذف الهدف؟</string>
+    <string name="delete_group_msg">ستبقى حساباتها؛ تُحذف المجموعة فقط.</string>
+    <string name="delete_group_title">حذف هذه المجموعة؟</string>
     <string name="delete_project_msg">يتم حذف المشروع وميزانياته. تبقى معاملاته دون ارتباط بالمشروع.</string>
     <string name="delete_project_title">حذف المشروع؟</string>
     <string name="delete_schedule_msg">تتوقف التكرارات القادمة. تبقى المعاملات المسجلة سابقاً.</string>
@@ -144,6 +150,7 @@
     <string name="err_interval">يجب أن تكون الفترة بين 1 و999.</string>
     <string name="err_name_required">أدخل اسماً.</string>
     <string name="err_same_account">اختر حسابين مختلفين.</string>
+    <string name="expand">توسيع</string>
     <string name="expense">مصروف</string>
     <string name="expense_breakdown">أين ذهب المال</string>
     <string name="expenses">المصروفات</string>
@@ -165,8 +172,11 @@
     <string name="get_started">ابدأ</string>
     <string name="goal_completed">تم تحقيق الهدف</string>
     <string name="goals">الأهداف</string>
+    <string name="group_deleted_undo">تم حذف المجموعة</string>
+    <string name="group_name_optional">الاسم (اختياري)</string>
     <string name="hide_balances">إخفاء الأرصدة</string>
     <string name="hide_balances_desc">تظهر الأرصدة كنقاط حتى تضغط عليها</string>
+    <string name="icon">الأيقونة</string>
     <string name="include_in_total">ضمن الرصيد الإجمالي</string>
     <string name="income">الدخل</string>
     <string name="income_vs_expense">الدخل مقابل المصروفات</string>
@@ -175,6 +185,8 @@
     <string name="last_month">الشهر الماضي</string>
     <string name="last_year">العام الماضي</string>
     <string name="legacy_import_report">الاستيراد من الإصدار السابق</string>
+    <string name="licence_backgrounds">الخلفيات مولّدة خصيصاً لهذا التطبيق.</string>
+    <string name="licence_icons">الأيقونات: Tabler Icons، رخصة MIT</string>
     <string name="mark_complete">تحديد كمكتمل</string>
     <string name="max_occurrences">التوقف بعد (مرات، اختياري)</string>
     <string name="menu">القائمة</string>
@@ -183,6 +195,8 @@
     <string name="monthly_trend">الاتجاه الشهري</string>
     <string name="monthly_trend_filtered">الاتجاه الشهري (الفئة المحددة)</string>
     <string name="more_options">خيارات أخرى</string>
+    <string name="move_down">تحريك لأسفل</string>
+    <string name="move_up">تحريك لأعلى</string>
     <string name="name">الاسم</string>
     <string name="nav_accounts">الحسابات</string>
     <string name="nav_charts">الرسوم البيانية</string>
@@ -204,6 +218,7 @@
     <string name="no_contributions">لا توجد مساهمات بعد.</string>
     <string name="no_data_range">لا توجد بيانات لهذه الفترة.</string>
     <string name="no_expenses_period">لا توجد مصروفات في هذه الفترة.</string>
+    <string name="no_icon">بلا أيقونة</string>
     <string name="none">لا شيء</string>
     <string name="note">ملاحظة</string>
     <string name="notif_budget_over_title">تجاوز الميزانية: %1$s</string>
@@ -225,6 +240,7 @@
     <string name="onb2_title">خطط مسبقاً</string>
     <string name="onb3_msg">بلا حساب وبلا سحابة. احفظ نسخاً احتياطية في ملف واستعدها متى احتجت.</string>
     <string name="onb3_title">بياناتك تبقى على هذا الهاتف</string>
+    <string name="open_source_licences">تراخيص المصادر المفتوحة</string>
     <string name="opening_balance">الرصيد الافتتاحي</string>
     <string name="overspent_by">تجاوز بمقدار %1$s</string>
     <string name="pause">إيقاف مؤقت</string>
@@ -251,6 +267,7 @@
     <string name="pm_note_deleted_categories">فئات محذوفة أُعيدت كمؤرشفة لأن السجل يستخدمها: %1$d</string>
     <string name="pm_note_funds">الصناديق غير مستوردة (لا مقابل لها في التطبيق): %1$d</string>
     <string name="pm_note_goal_converted">قيود أهداف بعملة أخرى، تم تحويلها: %1$d</string>
+    <string name="pm_note_icon_without_equivalent">أيقونات بلا صورة في هذا التطبيق، حُفظت وتظهر بالشكل الافتراضي: %1$d</string>
     <string name="pm_note_kind">قيود كانت فئتها من النوع الآخر، تُركت بدون فئة: %1$d</string>
     <string name="pm_note_member_categories">فئات غير مستخدمة لأفراد العائلة الآخرين غير مستوردة: %1$d</string>
     <string name="pm_note_projects">قيود تطابق أكثر من مشروع، رُبطت بالأول: %1$d</string>
@@ -308,6 +325,8 @@
     <string name="secure_screen_desc">يخفي التطبيق أيضاً في شاشة التطبيقات الأخيرة</string>
     <string name="see_all">عرض الكل</string>
     <string name="settings">الإعدادات</string>
+    <string name="show_all_accounts">عرض كل الحسابات</string>
+    <string name="show_total">إظهار الإجمالي</string>
     <string name="skip">تخطي</string>
     <string name="skip_next">تخطي القادم</string>
     <string name="sort">ترتيب</string>
@@ -355,6 +374,7 @@
     <string name="type_custom">مخصص</string>
     <string name="type_savings">ادخار</string>
     <string name="uncategorized">بدون فئة</string>
+    <string name="undo">تراجع</string>
     <string name="upcoming">القادم</string>
     <string name="version_label">الإصدار %1$s</string>
     <string name="welcome_msg">تتبّع أموالك دون إنترنت. كل شيء يبقى على هاتفك.</string>

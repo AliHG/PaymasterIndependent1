@@ -52,6 +52,8 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -62,11 +64,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,6 +85,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import com.alifinance.paymaster.R
+import androidx.compose.ui.graphics.Color
+import com.alifinance.paymaster.core.ui.PmIconCatalog
+import com.alifinance.paymaster.core.ui.PmIconPickerSheet
+import com.alifinance.paymaster.core.ui.defaultAccountIcon
+import com.alifinance.paymaster.core.ui.PmGlyph
+import com.alifinance.paymaster.core.ui.accountIconKey
 import com.alifinance.paymaster.core.common.Money
 import com.alifinance.paymaster.core.database.entity.AccountEntity
 import com.alifinance.paymaster.core.database.entity.AccountType
@@ -97,6 +107,7 @@ import com.alifinance.paymaster.core.ui.LineChart
 import com.alifinance.paymaster.core.ui.LoadingState
 import com.alifinance.paymaster.core.ui.MoneyField
 import com.alifinance.paymaster.core.ui.PaletteColors
+import com.alifinance.paymaster.core.ui.PmOutlineButton
 import com.alifinance.paymaster.core.ui.SectionCard
 import com.alifinance.paymaster.core.ui.Selector
 import com.alifinance.paymaster.core.ui.colorOr
@@ -122,14 +133,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-fun accountTypeIcon(t: AccountType): ImageVector = when (t) {
-    AccountType.CASH -> Icons.Default.Payments
-    AccountType.BANK -> Icons.Default.AccountBalance
-    AccountType.CREDIT -> Icons.Default.CreditCard
-    AccountType.SAVINGS -> Icons.Default.Savings
-    AccountType.CUSTOM -> Icons.Default.Category
-}
-
 @Composable
 fun accountTypeLabel(a: AccountEntity): String =
     if (a.type == AccountType.CUSTOM && !a.customType.isNullOrBlank()) a.customType else stringResource(accountTypeRes(a.type))
@@ -142,9 +145,30 @@ fun accountTypeRes(t: AccountType) = when (t) {
     AccountType.CUSTOM -> R.string.type_custom
 }
 
+/** The accounts list as shown, plus each group's full membership (independent of whether it's shown). */
+data class AccountListState(
+    val visible: List<AccountListItem>,
+    val membersByGroup: Map<Long, List<AccountWithBalance>>,
+)
+
 @HiltViewModel
-class AccountsViewModel @Inject constructor(repo: AccountRepository) : ViewModel() {
+class AccountsViewModel @Inject constructor(private val repo: AccountRepository) : ViewModel() {
     val accounts: StateFlow<List<AccountWithBalance>?> = repo.observeAccounts().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /** Accounts and groups, combined and ordered; null while first loading. */
+    val listState: StateFlow<AccountListState?> = kotlinx.coroutines.flow.combine(accounts, repo.observeGroups()) { accounts, groups ->
+        if (accounts == null) null else {
+            val ordered = orderedAccountItems(accounts, groups)
+            AccountListState(visibleAccountItems(ordered), accountGroupMembers(ordered))
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    fun addGroup() = viewModelScope.launch { repo.addGroup() }
+    fun saveGroup(group: com.alifinance.paymaster.core.database.entity.AccountGroupEntity) = viewModelScope.launch { repo.saveGroup(group) }
+    fun toggleGroupClosed(id: Long, closed: Boolean) = viewModelScope.launch { repo.setGroupClosed(id, closed) }
+    fun moveGroup(id: Long, delta: Int) = viewModelScope.launch { repo.moveGroup(id, delta) }
+    fun deleteGroup(id: Long) = viewModelScope.launch { repo.deleteGroup(id) }
+    fun restoreGroup(group: com.alifinance.paymaster.core.database.entity.AccountGroupEntity) = viewModelScope.launch { repo.restoreGroup(group) }
 }
 
 /** Paymaster's account row: coloured type badge, 18sp name, balance at the end and a small type line. */
@@ -153,7 +177,7 @@ fun AccountRowItem(a: AccountWithBalance, onClick: () -> Unit) {
     val pm = LocalPm.current
     Column(Modifier.fillMaxWidth().background(pm.card).clickable(onClick = onClick).testTag("account_${a.account.name}")) {
         Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            PmIconBadge(colorOr(a.account.color, pm.accent), icon = accountTypeIcon(a.account.type), size = 36)
+            PmIconBadge(colorOr(a.account.color, pm.accent), size = 36, iconKey = accountIconKey(a.account))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(a.account.name, color = if (a.account.archived) pm.textMuted else pm.text, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -191,32 +215,172 @@ fun AccountTotals(list: List<AccountWithBalance>, preferred: String? = null) {
     }
 }
 
+/**
+ * A collapsible group header shown inline with accounts. Tap toggles the group open/closed; a
+ * trailing edit button opens [GroupDialog] to rename it, toggle its total, move it, or delete it.
+ */
+@Composable
+fun GroupDividerRow(
+    group: com.alifinance.paymaster.core.database.entity.AccountGroupEntity,
+    members: List<AccountWithBalance>,
+    onToggle: () -> Unit,
+    onEdit: () -> Unit,
+) {
+    val pm = LocalPm.current
+    Column(Modifier.fillMaxWidth().background(pm.listItem).clickable(onClick = onToggle).testTag("group_${group.id}")) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                if (group.closed) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
+                contentDescription = stringResource(if (group.closed) R.string.expand else R.string.collapse),
+                tint = pm.textSecondary,
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                group.name.ifBlank { stringResource(R.string.account_group) }, color = pm.text, fontSize = 15.sp,
+                fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            )
+            if (group.showSum) {
+                Column(horizontalAlignment = Alignment.End) {
+                    val totals = groupTotals(members)
+                    if (totals.isEmpty()) {
+                        Text("–", color = pm.textMuted, fontSize = 14.sp)
+                    } else {
+                        totals.forEach { (cur, sum) -> AmountText(sum, cur, color = if (sum < 0) pm.expense else pm.text, sensitive = true, style = TextStyle(fontSize = 14.sp)) }
+                    }
+                }
+            }
+            IconButton(onClick = onEdit, modifier = Modifier.testTag("edit_group_${group.id}")) { Icon(PmGlyph.Edit, stringResource(R.string.edit), tint = pm.textSecondary) }
+        }
+    }
+}
+
+/** Name, whether to show a total, and move/delete actions for a group header. */
+@Composable
+fun GroupDialog(
+    group: com.alifinance.paymaster.core.database.entity.AccountGroupEntity,
+    onSave: (com.alifinance.paymaster.core.database.entity.AccountGroupEntity) -> Unit,
+    onMove: (Int) -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by remember { mutableStateOf(group.name) }
+    var showSum by remember { mutableStateOf(group.showSum) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.account_group)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.group_name_optional)) },
+                    singleLine = true, modifier = Modifier.fillMaxWidth().testTag("group_name"),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.show_total), modifier = Modifier.weight(1f))
+                    Switch(checked = showSum, onCheckedChange = { showSum = it })
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PmOutlineButton(onClick = { onMove(-1) }, modifier = Modifier.weight(1f).testTag("group_up")) { Text(stringResource(R.string.move_up)) }
+                    PmOutlineButton(onClick = { onMove(1) }, modifier = Modifier.weight(1f).testTag("group_down")) { Text(stringResource(R.string.move_down)) }
+                }
+                androidx.compose.material3.TextButton(onClick = { confirmDelete = true }, modifier = Modifier.testTag("group_delete")) {
+                    Text(stringResource(R.string.delete), color = LocalPm.current.expense)
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { onSave(group.copy(name = name.trim(), showSum = showSum)) }, modifier = Modifier.testTag("group_save")) {
+                Text(stringResource(R.string.save))
+            }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+    if (confirmDelete) {
+        ConfirmDialog(stringResource(R.string.delete_group_title), stringResource(R.string.delete_group_msg), onConfirm = onDelete, onDismiss = { confirmDelete = false })
+    }
+}
+
 @Composable
 fun AccountsScreen(nav: NavController, vm: AccountsViewModel = hiltViewModel()) {
     val accounts by vm.accounts.collectAsStateWithLifecycle()
+    val listState by vm.listState.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    var editingGroup by remember { mutableStateOf<com.alifinance.paymaster.core.database.entity.AccountGroupEntity?>(null) }
+    val groupDeletedMsg = stringResource(R.string.group_deleted_undo)
+    val undoLabel = stringResource(R.string.undo)
     AppScaffold(
         title = stringResource(R.string.nav_accounts),
+        snackbar = snackbar,
         floatingActionButton = {
             PmFab(onClick = { nav.navigate(Routes.accountEdit()) }, modifier = Modifier.testTag("add_account")) {
-                Icon(Icons.Default.Add, stringResource(R.string.add_account))
+                Icon(PmGlyph.Add, stringResource(R.string.add_account))
             }
         },
     ) { padding ->
-        val list = accounts
+        val accts = accounts
+        val state = listState
         when {
-            list == null -> LoadingState(Modifier.padding(padding))
-            list.isEmpty() -> EmptyState(Icons.Default.AccountBalanceWallet, R.string.empty_accounts_title, R.string.empty_accounts_msg, Modifier.padding(padding)) {
+            accts == null || state == null -> LoadingState(Modifier.padding(padding))
+            accts.isEmpty() -> EmptyState(Icons.Default.AccountBalanceWallet, R.string.empty_accounts_title, R.string.empty_accounts_msg, Modifier.padding(padding)) {
                 PmButton(onClick = { nav.navigate(Routes.accountEdit()) }) { Text(stringResource(R.string.add_account).uppercase()) }
             }
-            else -> LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(start = PmDimens.cardInset, end = PmDimens.cardInset, top = 4.dp, bottom = 96.dp)) {
-                item { Box(Modifier.clip(segmentShape(true, false))) { AccountTotals(list) } }
-                list.forEachIndexed { i, a ->
-                    item(key = a.account.id) {
-                        Box(Modifier.clip(segmentShape(false, i == list.lastIndex))) { AccountRowItem(a) { nav.navigate(Routes.account(a.account.id)) } }
+            else -> {
+                val visible = state.visible
+                // A "run" is a stretch of consecutive accounts between group headers; each run is its own
+                // rounded card, same as before groups existed. Group headers are their own rounded bar.
+                val runStart = IntArray(visible.size)
+                var start = 0
+                visible.forEachIndexed { i, item ->
+                    if (item is AccountListItem.Group || i == 0) start = i
+                    runStart[i] = start
+                }
+                LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(start = PmDimens.cardInset, end = PmDimens.cardInset, top = 4.dp, bottom = 96.dp)) {
+                    item(key = "totals") { Box(Modifier.padding(bottom = 4.dp).clip(RoundedCornerShape(PmDimens.cardRadius))) { AccountTotals(accts) } }
+                    visible.forEachIndexed { i, item ->
+                        val isLastInRun = i == visible.lastIndex || visible[i + 1] is AccountListItem.Group
+                        val isFirstInRun = runStart[i] == i
+                        when (item) {
+                            is AccountListItem.Group -> item(key = "group_${item.group.id}") {
+                                Box(Modifier.padding(top = 8.dp).clip(RoundedCornerShape(PmDimens.cardRadius))) {
+                                    GroupDividerRow(
+                                        item.group, state.membersByGroup[item.group.id].orEmpty(),
+                                        onToggle = { vm.toggleGroupClosed(item.group.id, !item.group.closed) },
+                                        onEdit = { editingGroup = item.group },
+                                    )
+                                }
+                            }
+                            is AccountListItem.Acct -> item(key = "acct_${item.account.account.id}") {
+                                Box(Modifier.clip(segmentShape(isFirstInRun, isLastInRun))) {
+                                    AccountRowItem(item.account) { nav.navigate(Routes.account(item.account.account.id)) }
+                                }
+                            }
+                        }
+                    }
+                    item(key = "add_group") {
+                        androidx.compose.material3.TextButton(onClick = { vm.addGroup() }, modifier = Modifier.padding(top = 8.dp).testTag("add_group")) {
+                            Text(stringResource(R.string.add_account_group))
+                        }
                     }
                 }
             }
         }
+    }
+    editingGroup?.let { group ->
+        GroupDialog(
+            group,
+            onSave = { vm.saveGroup(it); editingGroup = null },
+            onMove = { delta -> vm.moveGroup(group.id, delta) },
+            onDelete = {
+                editingGroup = null
+                vm.deleteGroup(group.id)
+                scope.launch {
+                    val result = snackbar.showSnackbar(message = groupDeletedMsg, actionLabel = undoLabel)
+                    if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.restoreGroup(group)
+                }
+            },
+            onDismiss = { editingGroup = null },
+        )
     }
 }
 
@@ -240,6 +404,8 @@ class AccountEditViewModel @Inject constructor(
     var opening by mutableStateOf("")
     var creditLimit by mutableStateOf("")
     var color by mutableIntStateOf(PaletteColors.first())
+    /** Chosen icon key; null means the default for the account type. */
+    var icon by mutableStateOf<String?>(null)
     var includeInTotal by mutableStateOf(true)
     var archived by mutableStateOf(false)
     var projectId by mutableStateOf<Long?>(null)
@@ -259,7 +425,7 @@ class AccountEditViewModel @Inject constructor(
                 opening = Money.toInput(a.openingBalanceMinor, a.currencyCode)
                 creditLimit = a.creditLimitMinor?.let { Money.toInput(it, a.currencyCode) }.orEmpty()
                 color = if (a.color != 0) a.color else PaletteColors.first()
-                includeInTotal = a.includeInTotal; archived = a.archived; projectId = a.projectId
+                includeInTotal = a.includeInTotal; archived = a.archived; projectId = a.projectId; icon = a.icon
             } else {
                 currency = settings.current().defaultCurrency
             }
@@ -279,7 +445,7 @@ class AccountEditViewModel @Inject constructor(
                 base.copy(
                     name = name, type = type, customType = if (type == AccountType.CUSTOM) customType else null,
                     currencyCode = currency, openingBalanceMinor = openingMinor, creditLimitMinor = limitMinor,
-                    color = color, includeInTotal = includeInTotal, archived = archived, projectId = projectId,
+                    color = color, includeInTotal = includeInTotal, archived = archived, projectId = projectId, icon = icon,
                 ),
             )
             _done.tryEmit(false)
@@ -307,7 +473,7 @@ fun AccountEditScreen(nav: NavController, vm: AccountEditViewModel = hiltViewMod
     AppScaffold(
         title = stringResource(if (vm.isNew) R.string.new_account else R.string.edit_account),
         onBack = { nav.popBackStack() },
-        actions = { if (!vm.isNew) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) } },
+        actions = { if (!vm.isNew) IconButton(onClick = { confirmDelete = true }) { Icon(PmGlyph.Delete, stringResource(R.string.delete)) } },
     ) { padding ->
         if (!vm.loaded) { LoadingState(Modifier.padding(padding)); return@AppScaffold }
         PmFormColumn(padding) {
@@ -326,6 +492,17 @@ fun AccountEditScreen(nav: NavController, vm: AccountEditViewModel = hiltViewMod
                 Selector(
                     stringResource(R.string.project_account), projects, projects.firstOrNull { it.id == vm.projectId }, { it.name },
                     { vm.projectId = it.id }, noneLabel = stringResource(R.string.none), onNone = { vm.projectId = null },
+                )
+            }
+            var pickIcon by remember { mutableStateOf(false) }
+            val shownIcon = vm.icon?.takeIf { it in PmIconCatalog.drawables } ?: defaultAccountIcon(vm.type)
+            PmRow(
+                stringResource(R.string.icon), Modifier.testTag("account_icon"), onClick = { pickIcon = true },
+            ) { PmIconBadge(Color(vm.color), size = 30, iconKey = shownIcon) }
+            if (pickIcon) {
+                PmIconPickerSheet(
+                    stringResource(R.string.choose_icon), listOf(PmIconCatalog.accountKeys), vm.icon, Color(vm.color),
+                    onPick = { vm.icon = it; pickIcon = false }, onDismiss = { pickIcon = false },
                 )
             }
             PmCaption(stringResource(R.string.color))
@@ -377,9 +554,9 @@ fun AccountDetailScreen(nav: NavController, vm: AccountDetailViewModel = hiltVie
     AppScaffold(
         title = a?.account?.name ?: "",
         onBack = { nav.popBackStack() },
-        actions = { IconButton(onClick = { nav.navigate(Routes.accountEdit(vm.id)) }) { Icon(Icons.Default.Edit, stringResource(R.string.edit)) } },
+        actions = { IconButton(onClick = { nav.navigate(Routes.accountEdit(vm.id)) }) { Icon(PmGlyph.Edit, stringResource(R.string.edit)) } },
         floatingActionButton = {
-            PmFab(onClick = { nav.navigate(Routes.txEdit(accountId = vm.id)) }) { Icon(Icons.Default.Add, stringResource(R.string.add_transaction)) }
+            PmFab(onClick = { nav.navigate(Routes.txEdit(accountId = vm.id)) }) { Icon(PmGlyph.Add, stringResource(R.string.add_transaction)) }
         },
     ) { padding ->
         if (a == null || rows == null) { LoadingState(Modifier.padding(padding)); return@AppScaffold }
@@ -388,7 +565,7 @@ fun AccountDetailScreen(nav: NavController, vm: AccountDetailViewModel = hiltVie
             item {
                 PmCard(Modifier.padding(horizontal = PmDimens.cardInset, vertical = 4.dp)) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        PmIconBadge(colorOr(a.account.color, pm.accent), icon = accountTypeIcon(a.account.type), size = 46)
+                        PmIconBadge(colorOr(a.account.color, pm.accent), size = 46, iconKey = accountIconKey(a.account))
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(accountTypeLabel(a.account), color = pm.textSecondary, fontSize = 13.sp)

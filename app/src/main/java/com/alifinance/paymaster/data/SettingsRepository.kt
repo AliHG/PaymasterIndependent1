@@ -26,6 +26,9 @@ data class AppSettings(
     /** Blocks screenshots and hides content in the recent-apps screen. */
     val secureScreen: Boolean = false,
     val onboarded: Boolean = false,
+    /** Whether the dashboard's Accounts/Transactions cards are expanded or collapsed to just their header. */
+    val dashboardAccountsExpanded: Boolean = true,
+    val dashboardTransactionsExpanded: Boolean = true,
 )
 
 @Singleton
@@ -44,6 +47,8 @@ class SettingsRepository @Inject constructor(private val dao: SettingsDao) {
             background = m[KEY_BACKGROUND],
             secureScreen = m[KEY_SECURE_SCREEN]?.toBoolean() ?: false,
             onboarded = m[KEY_ONBOARDED]?.toBoolean() ?: false,
+            dashboardAccountsExpanded = m[KEY_DASHBOARD_ACCOUNTS_EXPANDED]?.toBoolean() ?: true,
+            dashboardTransactionsExpanded = m[KEY_DASHBOARD_TRANSACTIONS_EXPANDED]?.toBoolean() ?: true,
         )
     }.distinctUntilChanged()
 
@@ -67,6 +72,8 @@ class SettingsRepository @Inject constructor(private val dao: SettingsDao) {
     suspend fun setSecureScreen(v: Boolean) = put(KEY_SECURE_SCREEN, v.toString())
     suspend fun setOnboarded() = put(KEY_ONBOARDED, "true")
     suspend fun setBackground(name: String) = put(KEY_BACKGROUND, name)
+    suspend fun setDashboardAccountsExpanded(v: Boolean) = put(KEY_DASHBOARD_ACCOUNTS_EXPANDED, v.toString())
+    suspend fun setDashboardTransactionsExpanded(v: Boolean) = put(KEY_DASHBOARD_TRANSACTIONS_EXPANDED, v.toString())
 
     suspend fun getRaw(key: String): String? = dao.get(key)
     suspend fun putRaw(key: String, value: String) = put(key, value)
@@ -87,6 +94,8 @@ class SettingsRepository @Inject constructor(private val dao: SettingsDao) {
         const val KEY_SECURE_SCREEN = "secure_screen"
         const val KEY_ONBOARDED = "onboarded"
         const val KEY_BACKGROUND = "background"
+        const val KEY_DASHBOARD_ACCOUNTS_EXPANDED = "dashboard_accounts_expanded"
+        const val KEY_DASHBOARD_TRANSACTIONS_EXPANDED = "dashboard_transactions_expanded"
         const val KEY_BUDGET_ALERT_PREFIX = "budget_alert_"
     }
 }

@@ -79,6 +79,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.alifinance.paymaster.R
+import com.alifinance.paymaster.core.ui.PmGlyph
+import com.alifinance.paymaster.core.ui.accountIconKey
 import com.alifinance.paymaster.core.database.entity.CategoryEntity
 import com.alifinance.paymaster.core.database.entity.TransactionType
 import com.alifinance.paymaster.core.database.model.TransactionRow
@@ -116,7 +118,10 @@ import com.alifinance.paymaster.data.TransactionSort
 import com.alifinance.paymaster.domain.AmountCalculator
 import com.alifinance.paymaster.navigation.Routes
 import java.io.File
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
 // --------------------------------------------------------------------------------- rows
@@ -144,10 +149,10 @@ fun TransactionRowItem(row: TransactionRow, showDate: Boolean = false, onClick: 
     val fmt = rememberDateFormatter()
     Column(Modifier.fillMaxWidth().background(pm.card).clickable(onClick = onClick).testTag("tx_${row.id}")) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (row.transferId != null) PmIconBadge(pm.textSecondary, icon = Icons.Default.SwapHoriz, size = 36)
+            if (row.transferId != null) PmIconBadge(pm.textSecondary, icon = PmGlyph.Transfer, size = 36)
             else {
                 val title = row.categoryName ?: "?"
-                PmIconBadge(colorOr(row.categoryColor, pm.accent), letter = title, size = 36)
+                PmIconBadge(colorOr(row.categoryColor, pm.accent), letter = title, size = 36, iconKey = row.categoryIcon)
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
@@ -164,8 +169,8 @@ fun TransactionRowItem(row: TransactionRow, showDate: Boolean = false, onClick: 
             Column(horizontalAlignment = Alignment.End) {
                 AmountText(row.signedAmountMinor, row.currencyCode, color = amountColor(row), showSign = true, style = androidx.compose.ui.text.TextStyle(fontSize = 17.sp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (row.scheduleId != null) Icon(Icons.Default.Repeat, null, Modifier.size(14.dp).padding(start = 2.dp), tint = pm.textMuted)
-                    if (row.attachmentCount > 0) Icon(Icons.Default.AttachFile, null, Modifier.size(14.dp).padding(start = 2.dp), tint = pm.textMuted)
+                    if (row.scheduleId != null) Icon(PmGlyph.Repeat, null, Modifier.size(14.dp).padding(start = 2.dp), tint = pm.textMuted)
+                    if (row.attachmentCount > 0) Icon(PmGlyph.Attach, null, Modifier.size(14.dp).padding(start = 2.dp), tint = pm.textMuted)
                 }
             }
         }
@@ -223,6 +228,48 @@ fun LazyListScope.transactionList(
     }
 }
 
+/** A month header: the month's label, its net per currency, and a chevron that opens/closes it. */
+@Composable
+private fun MonthRow(month: YearMonth, rows: List<TransactionRow>, open: Boolean, onToggle: () -> Unit) {
+    val pm = LocalPm.current
+    val totals = rows.filter { it.transferId == null }.groupBy { it.currencyCode }.mapValues { (_, l) -> l.sumOf { it.signedAmountMinor } }
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onToggle).testTag("month_${month}")
+            .padding(horizontal = PmDimens.cardInset).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+            contentDescription = if (open) stringResource(R.string.collapse) else stringResource(R.string.expand),
+            tint = pm.textSecondary,
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(com.alifinance.paymaster.core.common.Dates.monthLabel(month), color = pm.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        Column(horizontalAlignment = Alignment.End) {
+            totals.forEach { (cur, v) -> AmountText(v, cur, color = pm.textSecondary, showSign = true, style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp)) }
+        }
+    }
+}
+
+/**
+ * [transactionList], grouped one level further by month: each month is its own collapsible section,
+ * showing its net per currency in the header; days (and their rows) render only while that month is
+ * open. [openMonths] holds the currently expanded months (empty collapses everything).
+ */
+fun LazyListScope.monthGroupedTransactionList(
+    rows: List<TransactionRow>,
+    formatter: DateTimeFormatter,
+    openMonths: Set<YearMonth>,
+    onToggleMonth: (YearMonth) -> Unit,
+    onClick: (TransactionRow) -> Unit,
+) {
+    val months = rows.groupBy { YearMonth.from(it.date) }
+    for ((month, monthRows) in months) {
+        item(key = "month_$month") { MonthRow(month, monthRows, month in openMonths) { onToggleMonth(month) } }
+        if (month in openMonths) transactionList(monthRows, formatter, onClick)
+    }
+}
+
 // --------------------------------------------------------------------------------- list
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -233,20 +280,23 @@ fun TransactionsScreen(nav: NavController, vm: TransactionsViewModel = hiltViewM
     val lookups by vm.lookups.collectAsStateWithLifecycle()
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var showSort by rememberSaveable { mutableStateOf(false) }
+    // Which months are expanded, as "yyyy-MM" strings (YearMonth itself isn't Saveable). Null = not
+    // yet initialized; initialized to the newest month only, once the list has loaded.
+    var openMonthsText by rememberSaveable { mutableStateOf<String?>(null) }
     val fmt = rememberDateFormatter()
     val pm = LocalPm.current
 
     AppScaffold(
         title = stringResource(R.string.nav_transactions),
         actions = {
-            IconButton(onClick = { showSort = true }, modifier = Modifier.testTag("sort")) { Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.sort)) }
+            IconButton(onClick = { showSort = true }, modifier = Modifier.testTag("sort")) { Icon(PmGlyph.Sort, stringResource(R.string.sort)) }
             IconButton(onClick = { showFilters = true }, modifier = Modifier.testTag("filters")) {
-                Icon(Icons.Default.FilterList, stringResource(R.string.filters), tint = if (filter.isActive) pm.search else Color.White)
+                Icon(PmGlyph.Filter, stringResource(R.string.filters), tint = if (filter.isActive) pm.search else Color.White)
             }
         },
         floatingActionButton = {
             PmFab(onClick = { nav.navigate(Routes.txEdit()) }, modifier = Modifier.testTag("add_transaction")) {
-                Icon(Icons.Default.Add, stringResource(R.string.add_transaction))
+                Icon(PmGlyph.Add, stringResource(R.string.add_transaction))
             }
         },
     ) { padding ->
@@ -303,7 +353,15 @@ fun TransactionsScreen(nav: NavController, vm: TransactionsViewModel = hiltViewM
                             }
                         }
                         if (filter.sort == TransactionSort.DATE_DESC || filter.sort == TransactionSort.DATE_ASC) {
-                            transactionList(list, fmt) { nav.navigate(Routes.transaction(it.id)) }
+                            val months = list.map { YearMonth.from(it.date) }.distinct()
+                            if (openMonthsText == null) openMonthsText = months.firstOrNull()?.toString().orEmpty()
+                            val openMonths = openMonthsText.orEmpty().split(",").filter { it.isNotBlank() }.mapNotNull { runCatching { YearMonth.parse(it) }.getOrNull() }.toSet()
+                            monthGroupedTransactionList(
+                                list, fmt, openMonths,
+                                onToggleMonth = { m ->
+                                    openMonthsText = (if (m in openMonths) openMonths - m else openMonths + m).joinToString(",")
+                                },
+                            ) { nav.navigate(Routes.transaction(it.id)) }
                         } else {
                             // Sorted by amount: one card, each row with its date.
                             list.forEachIndexed { i, r ->
@@ -347,7 +405,7 @@ fun TransactionsScreen(nav: NavController, vm: TransactionsViewModel = hiltViewM
                     stringResource(R.string.category), lookups.categories, lookups.categories.firstOrNull { it.id == filter.categoryId },
                     { it.name }, { c -> vm.update { it.copy(categoryId = c.id) } },
                     noneLabel = stringResource(R.string.all), onNone = { vm.update { it.copy(categoryId = null) } },
-                    leading = { c -> PmIconBadge(colorOr(c.color, pm.accent), letter = c.name, size = 28) },
+                    leading = { c -> PmIconBadge(colorOr(c.color, pm.accent), letter = c.name, size = 28, iconKey = c.icon) },
                 )
                 Selector(
                     stringResource(R.string.project), lookups.projects, lookups.projects.firstOrNull { it.id == filter.projectId },
@@ -388,10 +446,10 @@ fun TransactionDetailScreen(nav: NavController, vm: TransactionDetailViewModel =
         title = stringResource(R.string.transaction_details),
         onBack = { nav.popBackStack() },
         actions = {
-            IconButton(onClick = { confirmDelete = true }, modifier = Modifier.testTag("delete")) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) }
+            IconButton(onClick = { confirmDelete = true }, modifier = Modifier.testTag("delete")) { Icon(PmGlyph.Delete, stringResource(R.string.delete)) }
         },
         floatingActionButton = {
-            row?.let { r -> PmFab(onClick = { nav.navigate(Routes.txEdit(r.id)) }, modifier = Modifier.testTag("edit")) { Icon(Icons.Default.Edit, stringResource(R.string.edit)) } }
+            row?.let { r -> PmFab(onClick = { nav.navigate(Routes.txEdit(r.id)) }, modifier = Modifier.testTag("edit")) { Icon(PmGlyph.Edit, stringResource(R.string.edit)) } }
         },
     ) { padding ->
         val r = row
@@ -399,8 +457,8 @@ fun TransactionDetailScreen(nav: NavController, vm: TransactionDetailViewModel =
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = PmDimens.cardInset)) {
             PmCard(Modifier.padding(top = 8.dp)) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (r.transferId != null) PmIconBadge(pm.textSecondary, icon = Icons.Default.SwapHoriz, size = 56)
-                    else PmIconBadge(colorOr(r.categoryColor, pm.accent), letter = r.categoryName ?: "?", size = 56)
+                    if (r.transferId != null) PmIconBadge(pm.textSecondary, icon = PmGlyph.Transfer, size = 56)
+                    else PmIconBadge(colorOr(r.categoryColor, pm.accent), letter = r.categoryName ?: "?", size = 56, iconKey = r.categoryIcon)
                     Spacer(Modifier.height(10.dp))
                     Text(transactionTitle(r), color = pm.text, fontSize = 19.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 16.dp))
                     Spacer(Modifier.height(6.dp))
@@ -415,7 +473,7 @@ fun TransactionDetailScreen(nav: NavController, vm: TransactionDetailViewModel =
                 r.subcategoryName?.let { PmRow(stringResource(R.string.subcategory)) { Text(it) } }
                 PmRow(stringResource(R.string.date)) { Text(dayLabel(r.date, fmt)) }
                 r.projectName?.let { name -> PmRow(stringResource(R.string.project), onClick = { r.projectId?.let { nav.navigate(Routes.project(it)) } }) { Icon(Icons.Default.Work, null, Modifier.size(16.dp), tint = pm.textSecondary); Spacer(Modifier.width(4.dp)); Text(name) } }
-                if (r.scheduleId != null) PmRow(stringResource(R.string.repeat)) { Icon(Icons.Default.Repeat, null, Modifier.size(18.dp), tint = pm.textSecondary) }
+                if (r.scheduleId != null) PmRow(stringResource(R.string.repeat)) { Icon(PmGlyph.Repeat, null, Modifier.size(18.dp), tint = pm.textSecondary) }
             }
             if (r.note.isNotBlank() || r.description.isNotBlank()) {
                 PmSectionHeader(stringResource(R.string.comment))
@@ -427,7 +485,7 @@ fun TransactionDetailScreen(nav: NavController, vm: TransactionDetailViewModel =
                 }
             }
             if (attachments.isNotEmpty()) {
-                PmSectionHeader(stringResource(R.string.attachments), Icons.Default.AttachFile)
+                PmSectionHeader(stringResource(R.string.attachments), PmGlyph.Attach)
                 PmCard {
                     attachments.forEach { a ->
                         PmRow(a.displayName, onClick = {
@@ -442,7 +500,7 @@ fun TransactionDetailScreen(nav: NavController, vm: TransactionDetailViewModel =
             if (r.transferId == null) {
                 Spacer(Modifier.height(12.dp))
                 PmOutlineButton(onClick = { vm.duplicate { nav.navigate(Routes.transaction(it)) } }, Modifier.fillMaxWidth().background(pm.card, RoundedCornerShape(4.dp)).testTag("duplicate")) {
-                    Icon(Icons.Default.ContentCopy, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.duplicate))
+                    Icon(PmGlyph.Copy, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.duplicate))
                 }
             }
             Spacer(Modifier.height(96.dp))
@@ -475,8 +533,8 @@ fun TransactionEditScreen(nav: NavController, vm: TransactionEditViewModel = hil
         title = stringResource(if (vm.isNew) R.string.new_transaction else R.string.edit_transaction),
         onBack = { nav.popBackStack() },
         actions = {
-            if (!vm.isNew) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) }
-            IconButton(onClick = vm::save, enabled = !vm.saving, modifier = Modifier.testTag("save")) { Icon(Icons.Default.Check, stringResource(R.string.save)) }
+            if (!vm.isNew) IconButton(onClick = { confirmDelete = true }) { Icon(PmGlyph.Delete, stringResource(R.string.delete)) }
+            IconButton(onClick = vm::save, enabled = !vm.saving, modifier = Modifier.testTag("save")) { Icon(PmGlyph.Check, stringResource(R.string.save)) }
         },
     ) { padding ->
         if (!vm.loaded) { LoadingState(Modifier.padding(padding)); return@AppScaffold }
@@ -506,14 +564,14 @@ fun TransactionEditScreen(nav: NavController, vm: TransactionEditViewModel = hil
                         stringResource(if (vm.mode == EntryMode.TRANSFER) R.string.from_account else R.string.account),
                         lookups.accounts, lookups.accounts.firstOrNull { it.id == vm.accountId }, { "${it.name} (${it.currencyCode})" },
                         { vm.accountId = it.id }, testTag = "account_selector",
-                        leading = { a -> PmIconBadge(colorOr(a.color, pm.accent), letter = a.name, size = 28) },
+                        leading = { a -> PmIconBadge(colorOr(a.color, pm.accent), size = 28, iconKey = accountIconKey(a)) },
                     )
                     if (vm.mode == EntryMode.TRANSFER) {
                         Selector(
                             stringResource(R.string.to_account), lookups.accounts.filter { it.id != vm.accountId },
                             lookups.accounts.firstOrNull { it.id == vm.toAccountId }, { "${it.name} (${it.currencyCode})" },
                             { vm.toAccountId = it.id }, testTag = "to_account_selector",
-                            leading = { a -> PmIconBadge(colorOr(a.color, pm.accent), letter = a.name, size = 28) },
+                            leading = { a -> PmIconBadge(colorOr(a.color, pm.accent), size = 28, iconKey = accountIconKey(a)) },
                         )
                         if (vm.crossCurrency) {
                             MoneyField(vm.toAmount, { vm.toAmount = it }, stringResource(R.string.amount_received), vm.currencyOf(vm.toAccountId), Modifier.testTag("to_amount"))
@@ -526,7 +584,7 @@ fun TransactionEditScreen(nav: NavController, vm: TransactionEditViewModel = hil
                         val cat = lookups.categories.firstOrNull { it.id == vm.categoryId }
                         PmRow(
                             stringResource(R.string.category), Modifier.testTag("category_selector"), onClick = { focus.clearFocus(); pickCategory = true },
-                            leading = { Box(Modifier.padding(start = 10.dp)) { PmIconBadge(colorOr(cat?.color, pm.textMuted), letter = cat?.name ?: "?", size = 28) } },
+                            leading = { Box(Modifier.padding(start = 10.dp)) { PmIconBadge(colorOr(cat?.color, pm.textMuted), letter = cat?.name ?: "?", size = 28, iconKey = cat?.icon) } },
                         ) { Text(cat?.name ?: stringResource(R.string.uncategorized), color = if (cat == null) pm.textMuted else pm.text, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         val subs = vm.subcategoriesFor(vm.categoryId)
                         if (subs.isNotEmpty()) {
@@ -571,8 +629,8 @@ fun TransactionEditScreen(nav: NavController, vm: TransactionEditViewModel = hil
                 }
                 PmForm {
                     PmRow(stringResource(R.string.attachments), onClick = { picker.launch(arrayOf("image/*", "application/pdf")) }, chevron = false,
-                        leading = { Box(Modifier.padding(start = 12.dp)) { Icon(Icons.Default.AttachFile, null, Modifier.size(22.dp), tint = pm.textSecondary) } },
-                    ) { Icon(Icons.Default.Add, stringResource(R.string.add), tint = pm.accent) }
+                        leading = { Box(Modifier.padding(start = 12.dp)) { Icon(PmGlyph.Attach, null, Modifier.size(22.dp), tint = pm.textSecondary) } },
+                    ) { Icon(PmGlyph.Add, stringResource(R.string.add), tint = pm.accent) }
                     attachments.forEach { a ->
                         PmRow(a.displayName, onClick = {
                             val file = File(File(context.filesDir, "attachments"), a.storedName)
@@ -580,12 +638,12 @@ fun TransactionEditScreen(nav: NavController, vm: TransactionEditViewModel = hil
                             val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, a.mimeType).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             runCatching { context.startActivity(Intent.createChooser(view, a.displayName)) }
                         }, chevron = false) {
-                            IconButton(onClick = { vm.removeAttachment(a.id) }) { Icon(Icons.Default.Close, stringResource(R.string.remove), tint = pm.textSecondary) }
+                            IconButton(onClick = { vm.removeAttachment(a.id) }) { Icon(PmGlyph.Close, stringResource(R.string.remove), tint = pm.textSecondary) }
                         }
                     }
                     vm.pendingAttachments.forEachIndexed { i, uri ->
                         PmRow(uri.lastPathSegment ?: "file", chevron = false) {
-                            IconButton(onClick = { vm.pendingAttachments.removeAt(i) }) { Icon(Icons.Default.Close, stringResource(R.string.remove), tint = pm.textSecondary) }
+                            IconButton(onClick = { vm.pendingAttachments.removeAt(i) }) { Icon(PmGlyph.Close, stringResource(R.string.remove), tint = pm.textSecondary) }
                         }
                     }
                 }
@@ -664,7 +722,7 @@ fun AmountKeypad(onKey: (Char) -> Unit, onBackspace: () -> Unit, onEquals: () ->
             Key(".", keyBg, keyText, Modifier.weight(1f).padding(start = 1.dp), "key_dot") { onKey('.') }
             Key("0", keyBg, keyText, Modifier.weight(1f).padding(start = 1.dp), "key_0") { onKey('0') }
             Box(Modifier.weight(1f).fillMaxHeight().padding(start = 1.dp).background(keyBg).clickable(onClick = onBackspace).testTag("key_back"), contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Filled.Backspace, stringResource(R.string.remove), tint = keyText)
+                Icon(PmGlyph.Backspace, stringResource(R.string.remove), tint = keyText)
             }
         }
         Box(Modifier.fillMaxWidth().height(44.dp).background(pm.accent).clickable(onClick = onDone).testTag("key_done"), contentAlignment = Alignment.Center) {
@@ -697,7 +755,7 @@ fun CategoryGridSheet(categories: List<CategoryEntity>, selectedId: Long?, onPic
                 CategoryCell(stringResource(R.string.uncategorized), pm.textMuted, selectedId == null, "cat_none") { onPick(null) }
             }
             items(categories, key = { it.id }) { c ->
-                CategoryCell(c.name, colorOr(c.color, pm.accent), c.id == selectedId, "cat_${c.id}") { onPick(c) }
+                CategoryCell(c.name, colorOr(c.color, pm.accent), c.id == selectedId, "cat_${c.id}", c.icon) { onPick(c) }
             }
         }
         Spacer(Modifier.navigationBarsPadding().height(16.dp))
@@ -705,14 +763,14 @@ fun CategoryGridSheet(categories: List<CategoryEntity>, selectedId: Long?, onPic
 }
 
 @Composable
-private fun CategoryCell(name: String, color: Color, selected: Boolean, tag: String, onClick: () -> Unit) {
+private fun CategoryCell(name: String, color: Color, selected: Boolean, tag: String, iconKey: String? = null, onClick: () -> Unit) {
     val pm = LocalPm.current
     Column(
         Modifier.padding(4.dp).clip(RoundedCornerShape(4.dp)).background(if (selected) pm.listItem else Color.Transparent)
             .clickable(onClick = onClick).padding(vertical = 8.dp).testTag(tag),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        PmIconBadge(color, letter = name, size = 44)
+        PmIconBadge(color, letter = name, size = 44, iconKey = iconKey)
         Spacer(Modifier.height(4.dp))
         Text(name, color = pm.text, fontSize = 12.sp, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp))
     }

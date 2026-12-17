@@ -6,6 +6,7 @@ import com.alifinance.paymaster.core.database.AppDatabase
 import com.alifinance.paymaster.core.database.dao.TX_ORDER
 import com.alifinance.paymaster.core.database.dao.TX_ROW_SELECT
 import com.alifinance.paymaster.core.database.entity.AccountEntity
+import com.alifinance.paymaster.core.database.entity.AccountGroupEntity
 import com.alifinance.paymaster.core.database.entity.CategoryEntity
 import com.alifinance.paymaster.core.database.entity.CategoryKind
 import com.alifinance.paymaster.core.database.entity.ProjectTransactionEntity
@@ -50,12 +51,58 @@ class AccountRepository @Inject constructor(private val db: AppDatabase) {
         val name = account.name.trim()
         require(name.isNotEmpty(), ValidationException.Reason.NAME_REQUIRED)
         require(isValidCurrency(account.currencyCode), ValidationException.Reason.INVALID_CURRENCY)
-        val clean = account.copy(name = name, customType = account.customType?.trim()?.ifEmpty { null })
+        var clean = account.copy(name = name, customType = account.customType?.trim()?.ifEmpty { null })
+        // New accounts always get the next free position, so they interleave predictably with account
+        // groups instead of all starting at the same default sort_order.
+        if (clean.id == 0L) clean = clean.copy(sortOrder = nextSortOrder())
         return if (clean.id == 0L) dao.insert(clean) else { dao.update(clean); clean.id }
     }
 
+    private suspend fun nextSortOrder(): Int = maxOf(
+        dao.all().maxOfOrNull { it.sortOrder } ?: -1,
+        groupDao.all().maxOfOrNull { it.sortOrder } ?: -1,
+    ) + 1
+
     /** Deletes an account together with its transactions and any transfer that touches it. */
     suspend fun delete(id: Long) = dao.delete(id)
+
+    // ------------------------------------------------------------------ account groups (dividers)
+
+    private val groupDao = db.accountGroupDao()
+
+    fun observeGroups(): Flow<List<AccountGroupEntity>> = groupDao.observeAll()
+
+    /** Appends a new, open group at the end of the combined accounts+groups order. */
+    suspend fun addGroup(name: String = ""): Long = groupDao.insert(AccountGroupEntity(name = name, sortOrder = nextSortOrder()))
+
+    suspend fun saveGroup(group: AccountGroupEntity) = groupDao.update(group.copy(name = group.name.trim()))
+
+    /** Deletes the group header only; its member accounts are untouched and simply become ungrouped. */
+    suspend fun deleteGroup(id: Long) = groupDao.delete(id)
+
+    /** Re-creates a previously deleted group, e.g. for an Undo snackbar action. Gets a new id. */
+    suspend fun restoreGroup(group: AccountGroupEntity): Long = groupDao.insert(group.copy(id = 0))
+
+    suspend fun setGroupClosed(id: Long, closed: Boolean) = groupDao.setClosed(id, closed)
+
+    /**
+     * Moves a group by [delta] positions in the combined accounts+groups order, swapping sort_order
+     * with whichever item currently sits there. A no-op at either end of the list.
+     */
+    suspend fun moveGroup(id: Long, delta: Int) = db.withTransaction {
+        data class Entry(val isGroup: Boolean, val id: Long, val order: Int)
+        val accounts = dao.all().map { Entry(false, it.id, it.sortOrder) }
+        val groups = groupDao.all().map { Entry(true, it.id, it.sortOrder) }
+        val combined = (groups + accounts).sortedWith(compareBy({ it.order }, { !it.isGroup }))
+        val from = combined.indexOfFirst { it.isGroup && it.id == id }
+        if (from == -1) return@withTransaction
+        val to = (from + delta).coerceIn(0, combined.lastIndex)
+        if (from == to) return@withTransaction
+        val a = combined[from]
+        val b = combined[to]
+        if (a.isGroup) groupDao.setSortOrder(a.id, b.order) else dao.setSortOrder(a.id, b.order)
+        if (b.isGroup) groupDao.setSortOrder(b.id, a.order) else dao.setSortOrder(b.id, a.order)
+    }
 }
 
 @Singleton

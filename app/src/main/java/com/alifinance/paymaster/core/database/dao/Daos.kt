@@ -49,7 +49,7 @@ FROM accounts a
 
 const val TX_ROW_SELECT = """
 SELECT t.id, t.type, t.account_id, a.name AS account_name, a.currency_code, t.amount_minor,
-  t.category_id, c.name AS category_name, c.color AS category_color, s.name AS subcategory_name,
+  t.category_id, c.name AS category_name, c.color AS category_color, c.icon AS category_icon, s.name AS subcategory_name,
   t.date, t.note, t.description, t.transfer_id,
   (SELECT a2.name FROM transactions t2 JOIN accounts a2 ON a2.id = t2.account_id
      WHERE t.transfer_id IS NOT NULL AND t2.transfer_id = t.transfer_id AND t2.id != t.id) AS counterpart_account_name,
@@ -103,6 +103,36 @@ interface AccountDao {
     @Query("""SELECT t.date AS date, SUM($SIGNED_AMOUNT) AS net_minor FROM transactions t
               WHERE t.account_id = :accountId AND t.date BETWEEN :from AND :to GROUP BY t.date ORDER BY t.date""")
     suspend fun dailyNet(accountId: Long, from: LocalDate, to: LocalDate): List<DailyNet>
+
+    @Query("UPDATE accounts SET sort_order = :order WHERE id = :id")
+    suspend fun setSortOrder(id: Long, order: Int)
+}
+
+@Dao
+interface AccountGroupDao {
+    @Query("SELECT * FROM account_groups ORDER BY sort_order")
+    fun observeAll(): Flow<List<com.alifinance.paymaster.core.database.entity.AccountGroupEntity>>
+
+    @Query("SELECT * FROM account_groups ORDER BY sort_order")
+    suspend fun all(): List<com.alifinance.paymaster.core.database.entity.AccountGroupEntity>
+
+    @Query("SELECT * FROM account_groups WHERE id = :id")
+    suspend fun get(id: Long): com.alifinance.paymaster.core.database.entity.AccountGroupEntity?
+
+    @Insert
+    suspend fun insert(group: com.alifinance.paymaster.core.database.entity.AccountGroupEntity): Long
+
+    @Update
+    suspend fun update(group: com.alifinance.paymaster.core.database.entity.AccountGroupEntity)
+
+    @Query("DELETE FROM account_groups WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("UPDATE account_groups SET sort_order = :order WHERE id = :id")
+    suspend fun setSortOrder(id: Long, order: Int)
+
+    @Query("UPDATE account_groups SET closed = :closed WHERE id = :id")
+    suspend fun setClosed(id: Long, closed: Boolean)
 }
 
 @Dao
@@ -227,7 +257,7 @@ interface TransactionDao {
               GROUP BY a.currency_code, t.type""")
     fun observeTotals(from: LocalDate, to: LocalDate, accountId: Long? = null, categoryId: Long? = null): Flow<List<CurrencyTypeTotal>>
 
-    @Query("""SELECT t.category_id AS category_id, c.name AS category_name, c.color AS category_color,
+    @Query("""SELECT t.category_id AS category_id, c.name AS category_name, c.color AS category_color, c.icon AS category_icon,
                  SUM(t.amount_minor) AS total_minor
               FROM transactions t JOIN accounts a ON a.id = t.account_id
               LEFT JOIN categories c ON c.id = t.category_id

@@ -65,19 +65,19 @@ object DefaultCategories {
         val e = CategoryKind.EXPENSE
         val i = CategoryKind.INCOME
         return listOf(
-            CategoryEntity(name = s(R.string.cat_food), kind = e, color = 0xFFE57373.toInt()) to listOf(s(R.string.sub_groceries), s(R.string.sub_restaurants)),
-            CategoryEntity(name = s(R.string.cat_transport), kind = e, color = 0xFF64B5F6.toInt()) to listOf(s(R.string.sub_fuel), s(R.string.sub_taxi)),
-            CategoryEntity(name = s(R.string.cat_housing), kind = e, color = 0xFF81C784.toInt()) to listOf(s(R.string.sub_rent), s(R.string.sub_utilities)),
-            CategoryEntity(name = s(R.string.cat_health), kind = e, color = 0xFFBA68C8.toInt()) to emptyList(),
-            CategoryEntity(name = s(R.string.cat_shopping), kind = e, color = 0xFFFFB74D.toInt()) to emptyList(),
-            CategoryEntity(name = s(R.string.cat_entertainment), kind = e, color = 0xFF4DB6AC.toInt()) to emptyList(),
-            CategoryEntity(name = s(R.string.cat_education), kind = e, color = 0xFF7986CB.toInt()) to emptyList(),
-            CategoryEntity(name = s(R.string.cat_bills), kind = e, color = 0xFFA1887F.toInt()) to listOf(s(R.string.sub_phone), s(R.string.sub_internet)),
+            CategoryEntity(name = s(R.string.cat_food), kind = e, color = 0xFFE57373.toInt(), icon = "IC_KEYBORD_FOOD") to listOf(s(R.string.sub_groceries), s(R.string.sub_restaurants)),
+            CategoryEntity(name = s(R.string.cat_transport), kind = e, color = 0xFF64B5F6.toInt(), icon = "IC_KEYBORD_CITY_TRANSPOR") to listOf(s(R.string.sub_fuel), s(R.string.sub_taxi)),
+            CategoryEntity(name = s(R.string.cat_housing), kind = e, color = 0xFF81C784.toInt(), icon = "IC_KEYBORD_HOUSE") to listOf(s(R.string.sub_rent), s(R.string.sub_utilities)),
+            CategoryEntity(name = s(R.string.cat_health), kind = e, color = 0xFFBA68C8.toInt(), icon = "IC_KEYBORD_PILS") to emptyList(),
+            CategoryEntity(name = s(R.string.cat_shopping), kind = e, color = 0xFFFFB74D.toInt(), icon = "IC_KEYBORD_BASKET") to emptyList(),
+            CategoryEntity(name = s(R.string.cat_entertainment), kind = e, color = 0xFF4DB6AC.toInt(), icon = "IC_KEYBORD_ENTERTAIMNT") to emptyList(),
+            CategoryEntity(name = s(R.string.cat_education), kind = e, color = 0xFF7986CB.toInt(), icon = "IC_STUDY") to emptyList(),
+            CategoryEntity(name = s(R.string.cat_bills), kind = e, color = 0xFFA1887F.toInt(), icon = "IC_SOCKET") to listOf(s(R.string.sub_phone), s(R.string.sub_internet)),
             CategoryEntity(name = s(R.string.cat_other_expense), kind = e, color = 0xFF90A4AE.toInt()) to emptyList(),
-            CategoryEntity(name = s(R.string.cat_salary), kind = i, color = 0xFF66BB6A.toInt()) to emptyList(),
-            CategoryEntity(name = s(R.string.cat_business), kind = i, color = 0xFF26A69A.toInt()) to emptyList(),
-            CategoryEntity(name = s(R.string.cat_gifts), kind = i, color = 0xFFEC407A.toInt()) to emptyList(),
-            CategoryEntity(name = s(R.string.cat_other_income), kind = i, color = 0xFF9CCC65.toInt()) to emptyList(),
+            CategoryEntity(name = s(R.string.cat_salary), kind = i, color = 0xFF66BB6A.toInt(), icon = "IC_MONEY_1") to emptyList(),
+            CategoryEntity(name = s(R.string.cat_business), kind = i, color = 0xFF26A69A.toInt(), icon = "IC_SUITCASE_1") to emptyList(),
+            CategoryEntity(name = s(R.string.cat_gifts), kind = i, color = 0xFFEC407A.toInt(), icon = "IC_KEYBORD_GIFT") to emptyList(),
+            CategoryEntity(name = s(R.string.cat_other_income), kind = i, color = 0xFF9CCC65.toInt(), icon = "IC_1") to emptyList(),
         )
     }
 }

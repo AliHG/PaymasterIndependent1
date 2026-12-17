@@ -12,6 +12,7 @@ import com.alifinance.paymaster.core.database.entity.BudgetEntity
 import com.alifinance.paymaster.core.database.entity.BudgetPeriod
 import com.alifinance.paymaster.core.database.entity.CategoryEntity
 import com.alifinance.paymaster.core.database.entity.CategoryKind
+import com.alifinance.paymaster.core.ui.PmIconCatalog
 import com.alifinance.paymaster.core.database.entity.Frequency
 import com.alifinance.paymaster.core.database.entity.GoalContributionEntity
 import com.alifinance.paymaster.core.database.entity.GoalEntity
@@ -127,7 +128,7 @@ class PaymasterImporter(private val clock: Clock, private val systemZone: ZoneId
         var balancesMatched = 0
 
         // category definitions (source id -> def), from the Category table and from snapshots
-        inner class CatDef(val title: String, val kind: CategoryKind, val parentId: String?, val color: Int, val live: Boolean, val ownedByOther: Boolean = false)
+        inner class CatDef(val title: String, val kind: CategoryKind, val parentId: String?, val color: Int, val live: Boolean, val ownedByOther: Boolean = false, val icon: String? = null)
         val catDefs = mutableMapOf<String, CatDef>()
         val resolvedCats = mutableMapOf<String, Pair<Long, Long?>>()
         val topByName = mutableMapOf<Pair<CategoryKind, String>, Long>()
@@ -173,6 +174,16 @@ class PaymasterImporter(private val clock: Clock, private val systemZone: ZoneId
 
         fun minor(value: BigDecimal, currency: String): Long =
             value.setScale(Money.fractionDigits(currency), RoundingMode.HALF_UP).movePointRight(Money.fractionDigits(currency)).longValueExact()
+
+        /**
+         * Paymaster stores a chosen icon as a key such as IC_KEYBORD_FOOD. It is kept as-is so the
+         * choice survives; keys this app has no picture for still fall back to the default look.
+         */
+        fun iconKey(raw: String?): String? {
+            val key = raw?.trim()?.uppercase()?.takeIf { it.isNotEmpty() && it != "NONE" } ?: return null
+            if (key !in PmIconCatalog.drawables) note(Note.ICON_WITHOUT_EQUIVALENT)
+            return key
+        }
 
         fun color(hex: String?): Int = runCatching {
             val h = hex!!.trim().removePrefix("#")
@@ -225,12 +236,12 @@ class PaymasterImporter(private val clock: Clock, private val systemZone: ZoneId
         }
 
         fun loadCategoryDefinitions() {
-            s.forEach("Category", listOf("id", "title", "type", "parentId", "color", "memberId")) { r ->
+            s.forEach("Category", listOf("id", "title", "type", "parentId", "color", "memberId", "image")) { r ->
                 val id = r.str("id") ?: return@forEach
                 val kind = kindOf(r.str("type")) ?: return@forEach
                 catDefs[id] = CatDef(
                     r.str("title")?.trim().orEmpty().ifEmpty { "?" }, kind, r.str("parentId"), color(r.str("color")),
-                    live = true, ownedByOther = !r.str("memberId").isNullOrEmpty(),
+                    live = true, ownedByOther = !r.str("memberId").isNullOrEmpty(), icon = r.str("image"),
                 )
             }
             // Snapshots keep deleted categories that history still uses.
@@ -264,7 +275,7 @@ class PaymasterImporter(private val clock: Clock, private val systemZone: ZoneId
         suspend fun topCategory(d: CatDef): Long {
             val key = d.kind to d.title.lowercase()
             topByName[key]?.let { return it }
-            val id = db.categoryDao().insert(CategoryEntity(name = d.title, kind = d.kind, color = d.color, archived = !d.live))
+            val id = db.categoryDao().insert(CategoryEntity(name = d.title, kind = d.kind, color = d.color, archived = !d.live, icon = iconKey(d.icon)))
             if (!d.live) note(Note.RESTORED_DELETED_CATEGORIES)
             found(Entity.CATEGORIES); imported(Entity.CATEGORIES)
             topByName[key] = id
@@ -297,7 +308,7 @@ class PaymasterImporter(private val clock: Clock, private val systemZone: ZoneId
             val meta = mutableListOf<Pair<String, BigDecimal>>()
             s.forEach(
                 "Account",
-                listOf("id", "title", "balance", "currencyCode", "empty", "orderIndex", "color", "member_id", "overdraft", "account_type"),
+                listOf("id", "title", "balance", "currencyCode", "empty", "orderIndex", "color", "member_id", "overdraft", "account_type", "image"),
             ) { r ->
                 val id = r.str("id") ?: return@forEach
                 val type = r.str("account_type")
@@ -314,6 +325,7 @@ class PaymasterImporter(private val clock: Clock, private val systemZone: ZoneId
                     creditLimitMinor = overdraft?.let { minor(it, currency) },
                     color = color(r.str("color")),
                     includeInTotal = id !in excluded,
+                    icon = iconKey(r.str("image")),
                     sortOrder = r.int("orderIndex") ?: 0,
                 )
                 meta += id to (r.dec("balance") ?: BigDecimal.ZERO)

@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import com.alifinance.paymaster.R
+import com.alifinance.paymaster.core.ui.PmGlyph
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.foundation.layout.Box
 import com.alifinance.paymaster.core.ui.LocalPm
@@ -139,7 +140,7 @@ fun ProjectsScreen(nav: NavController, vm: ProjectsViewModel = hiltViewModel()) 
     AppScaffold(
         title = stringResource(R.string.projects),
         onBack = { nav.popBackStack() },
-        floatingActionButton = { PmFab(onClick = { nav.navigate(Routes.projectEdit()) }, Modifier.testTag("add_project")) { Icon(Icons.Default.Add, stringResource(R.string.add)) } },
+        floatingActionButton = { PmFab(onClick = { nav.navigate(Routes.projectEdit()) }, Modifier.testTag("add_project")) { Icon(PmGlyph.Add, stringResource(R.string.add)) } },
     ) { padding ->
         val l = projects
         when {
@@ -212,7 +213,7 @@ fun ProjectEditScreen(nav: NavController, vm: ProjectEditViewModel = hiltViewMod
     AppScaffold(
         title = stringResource(if (vm.isNew) R.string.new_project else R.string.edit_project),
         onBack = { nav.popBackStack() },
-        actions = { if (!vm.isNew) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) } },
+        actions = { if (!vm.isNew) IconButton(onClick = { confirmDelete = true }) { Icon(PmGlyph.Delete, stringResource(R.string.delete)) } },
     ) { padding ->
         if (!vm.loaded) { LoadingState(Modifier.padding(padding)); return@AppScaffold }
         PmFormColumn(padding) {
@@ -253,8 +254,8 @@ fun ProjectDetailScreen(nav: NavController, vm: ProjectDetailViewModel = hiltVie
     AppScaffold(
         title = project?.project?.name ?: "",
         onBack = { nav.popBackStack() },
-        actions = { IconButton(onClick = { nav.navigate(Routes.projectEdit(vm.id)) }) { Icon(Icons.Default.Edit, stringResource(R.string.edit)) } },
-        floatingActionButton = { PmFab(onClick = { nav.navigate(Routes.txEdit(projectId = vm.id)) }) { Icon(Icons.Default.Add, stringResource(R.string.add_transaction)) } },
+        actions = { IconButton(onClick = { nav.navigate(Routes.projectEdit(vm.id)) }) { Icon(PmGlyph.Edit, stringResource(R.string.edit)) } },
+        floatingActionButton = { PmFab(onClick = { nav.navigate(Routes.txEdit(projectId = vm.id)) }) { Icon(PmGlyph.Add, stringResource(R.string.add_transaction)) } },
     ) { padding ->
         val p = project
         val r = rows

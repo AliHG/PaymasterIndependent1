@@ -70,6 +70,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import com.alifinance.paymaster.R
+import androidx.compose.ui.graphics.Color
+import com.alifinance.paymaster.core.ui.PmIconCatalog
+import com.alifinance.paymaster.core.ui.PmIconPickerSheet
+import com.alifinance.paymaster.core.ui.PmGlyph
 import com.alifinance.paymaster.core.database.entity.CategoryEntity
 import com.alifinance.paymaster.core.database.entity.CategoryKind
 import com.alifinance.paymaster.core.database.entity.SubcategoryEntity
@@ -126,7 +130,7 @@ fun CategoriesScreen(nav: NavController, vm: CategoriesViewModel = hiltViewModel
         onBack = { nav.popBackStack() },
         floatingActionButton = {
             PmFab(onClick = { editing = Editing.Cat(CategoryEntity(name = "", kind = kind, color = PaletteColors[0])) }, modifier = Modifier.testTag("add_category")) {
-                Icon(Icons.Default.Add, stringResource(R.string.add))
+                Icon(PmGlyph.Add, stringResource(R.string.add))
             }
         },
     ) { padding ->
@@ -151,7 +155,7 @@ fun CategoriesScreen(nav: NavController, vm: CategoriesViewModel = hiltViewModel
                                 .clickable { nav.navigate(Routes.category(c.id)) }.testTag("category_${c.id}"),
                         ) {
                             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                PmIconBadge(colorOr(c.color, pm.accent), letter = c.name, size = 34)
+                                PmIconBadge(colorOr(c.color, pm.accent), letter = c.name, size = 34, iconKey = c.icon)
                                 Spacer(Modifier.width(12.dp))
                                 Text(
                                     c.name, color = if (c.archived) pm.textMuted else pm.text, fontSize = 17.sp, modifier = Modifier.weight(1f),
@@ -159,7 +163,7 @@ fun CategoriesScreen(nav: NavController, vm: CategoriesViewModel = hiltViewModel
                                 )
                                 if (c.archived) Text(stringResource(R.string.archived), color = pm.textMuted, fontSize = 12.sp)
                                 IconButton(onClick = { editing = Editing.Sub(SubcategoryEntity(categoryId = c.id, name = "")) }) {
-                                    Icon(Icons.Default.Add, stringResource(R.string.add_subcategory), tint = pm.accent)
+                                    Icon(PmGlyph.Add, stringResource(R.string.add_subcategory), tint = pm.accent)
                                 }
                             }
                             PmDivider()
@@ -195,6 +199,8 @@ internal fun CategoryEditors(vm: CategoriesViewModel, editing: Editing?, onClose
     editing?.let { e ->
         var name by remember(e) { mutableStateOf(if (e is Editing.Cat) e.c.name else (e as Editing.Sub).s.name) }
         var color by remember(e) { mutableIntStateOf((e as? Editing.Cat)?.c?.color?.takeIf { it != 0 } ?: PaletteColors[0]) }
+        var icon by remember(e) { mutableStateOf((e as? Editing.Cat)?.c?.icon) }
+        var pickIcon by remember(e) { mutableStateOf(false) }
         var archived by remember(e) { mutableStateOf(if (e is Editing.Cat) e.c.archived else (e as Editing.Sub).s.archived) }
         val isNew = if (e is Editing.Cat) e.c.id == 0L else (e as Editing.Sub).s.id == 0L
         AlertDialog(
@@ -205,7 +211,12 @@ internal fun CategoryEditors(vm: CategoriesViewModel, editing: Editing?, onClose
             text = {
                 Column(Modifier.clip(RoundedCornerShape(4.dp)).background(pm.card)) {
                     PmTextField(name, { name = it }, label = { Text(stringResource(R.string.name)) }, singleLine = true, modifier = Modifier.testTag("category_name"))
-                    if (e is Editing.Cat) ColorPicker(color) { color = it }
+                    if (e is Editing.Cat) {
+                        PmRow(stringResource(R.string.icon), Modifier.testTag("category_icon"), onClick = { pickIcon = true }) {
+                            PmIconBadge(Color(color), letter = name.ifBlank { "?" }, size = 30, iconKey = icon)
+                        }
+                        ColorPicker(color) { color = it }
+                    }
                     if (!isNew) PmSwitchRow(stringResource(R.string.archived), null, archived) { archived = it }
                     if (!isNew) TextButton(onClick = { deleting = e; onClose() }) { Text(stringResource(R.string.delete).uppercase(), color = pm.delete) }
                     vm.error?.let { Text(stringResource(it.messageRes()), color = pm.delete, modifier = Modifier.padding(8.dp)) }
@@ -214,13 +225,19 @@ internal fun CategoryEditors(vm: CategoriesViewModel, editing: Editing?, onClose
             confirmButton = {
                 TextButton(onClick = {
                     when (e) {
-                        is Editing.Cat -> vm.saveCategory(e.c.copy(name = name, color = color, archived = archived)) { onClose() }
+                        is Editing.Cat -> vm.saveCategory(e.c.copy(name = name, color = color, archived = archived, icon = icon)) { onClose() }
                         is Editing.Sub -> vm.saveSub(e.s.copy(name = name, archived = archived)) { onClose() }
                     }
                 }, modifier = Modifier.testTag("save_category")) { Text(stringResource(R.string.save).uppercase(), color = pm.accent) }
             },
             dismissButton = { TextButton(onClick = { onClose(); vm.error = null }) { Text(stringResource(R.string.cancel).uppercase(), color = pm.accent) } },
         )
+        if (pickIcon && e is Editing.Cat) {
+            PmIconPickerSheet(
+                stringResource(R.string.choose_icon), PmIconCatalog.categoryPages, icon, Color(color),
+                onPick = { icon = it; pickIcon = false }, onDismiss = { pickIcon = false },
+            )
+        }
     }
     deleting?.let { d ->
         ConfirmDialog(
@@ -264,10 +281,10 @@ fun CategoryDetailScreen(nav: NavController, vm: CategoryDetailViewModel = hiltV
     AppScaffold(
         title = cat?.name ?: stringResource(R.string.category_details),
         onBack = { nav.popBackStack() },
-        actions = { cat?.let { c -> IconButton(onClick = { editing = Editing.Cat(c) }, modifier = Modifier.testTag("edit_category")) { Icon(Icons.Default.Edit, stringResource(R.string.edit)) } } },
+        actions = { cat?.let { c -> IconButton(onClick = { editing = Editing.Cat(c) }, modifier = Modifier.testTag("edit_category")) { Icon(PmGlyph.Edit, stringResource(R.string.edit)) } } },
         floatingActionButton = {
             cat?.let { c ->
-                PmFab(onClick = { nav.navigate(Routes.txEdit(type = if (c.kind == CategoryKind.INCOME) "INCOME" else "EXPENSE")) }) { Icon(Icons.Default.Add, stringResource(R.string.add_transaction)) }
+                PmFab(onClick = { nav.navigate(Routes.txEdit(type = if (c.kind == CategoryKind.INCOME) "INCOME" else "EXPENSE")) }) { Icon(PmGlyph.Add, stringResource(R.string.add_transaction)) }
             }
         },
     ) { padding ->
@@ -276,7 +293,7 @@ fun CategoryDetailScreen(nav: NavController, vm: CategoryDetailViewModel = hiltV
             item {
                 PmCard(Modifier.padding(horizontal = PmDimens.cardInset, vertical = 8.dp)) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        PmIconBadge(colorOr(c.color, pm.accent), letter = c.name, size = 52)
+                        PmIconBadge(colorOr(c.color, pm.accent), letter = c.name, size = 52, iconKey = c.icon)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(c.name, color = pm.text, fontSize = 19.sp)
@@ -294,7 +311,7 @@ fun CategoryDetailScreen(nav: NavController, vm: CategoryDetailViewModel = hiltV
             }
             item {
                 PmSectionHeader(stringResource(R.string.subcategories), modifier = Modifier.padding(horizontal = PmDimens.cardInset)) {
-                    IconButton(onClick = { editing = Editing.Sub(SubcategoryEntity(categoryId = c.id, name = "")) }) { Icon(Icons.Default.Add, stringResource(R.string.add_subcategory)) }
+                    IconButton(onClick = { editing = Editing.Sub(SubcategoryEntity(categoryId = c.id, name = "")) }) { Icon(PmGlyph.Add, stringResource(R.string.add_subcategory)) }
                 }
             }
             if (subs.isNotEmpty()) item {

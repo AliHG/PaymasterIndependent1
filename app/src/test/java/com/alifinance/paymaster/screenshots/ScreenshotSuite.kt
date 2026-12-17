@@ -94,7 +94,7 @@ abstract class ScreenshotSuiteBase(private val variant: String, private val them
         val exp = cats.filter { it.kind == CategoryKind.EXPENSE }.map { it.id }
         val salary = cat(CategoryKind.INCOME, 0)
         val wallet = accounts.save(AccountEntity(name = "Wallet", type = AccountType.CASH, currencyCode = "EGP", openingBalanceMinor = 250_000, color = 0xFF1BA19C.toInt()))
-        val bank = accounts.save(AccountEntity(name = "Main bank", type = AccountType.BANK, currencyCode = "EGP", openingBalanceMinor = 4_800_000, color = 0xFF395CAA.toInt()))
+        val bank = accounts.save(AccountEntity(name = "Main bank", type = AccountType.BANK, currencyCode = "EGP", openingBalanceMinor = 4_800_000, color = 0xFF395CAA.toInt(), icon = "IC_BANK_3"))
         accounts.save(AccountEntity(name = "Credit card", type = AccountType.CREDIT, currencyCode = "EGP", creditLimitMinor = 2_000_000, color = 0xFFB10060.toInt()))
         val usd = accounts.save(AccountEntity(name = "Dollar savings", type = AccountType.SAVINGS, currencyCode = "USD", openingBalanceMinor = 120_000, color = 0xFFC58920.toInt()))
         val project = projects.save(ProjectEntity(name = "Kitchen renovation", currencyCode = "EGP", budgetMinor = 3_000_000, startDate = today.minusDays(40)))

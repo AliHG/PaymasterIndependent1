@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import com.alifinance.paymaster.R
+import com.alifinance.paymaster.core.ui.PmGlyph
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -179,7 +180,7 @@ fun BudgetsScreen(nav: NavController, vm: BudgetsViewModel = hiltViewModel()) {
     AppScaffold(
         title = stringResource(R.string.budgets),
         onBack = { nav.popBackStack() },
-        floatingActionButton = { PmFab(onClick = { nav.navigate(Routes.budgetEdit()) }, Modifier.testTag("add_budget")) { Icon(Icons.Default.Add, stringResource(R.string.add)) } },
+        floatingActionButton = { PmFab(onClick = { nav.navigate(Routes.budgetEdit()) }, Modifier.testTag("add_budget")) { Icon(PmGlyph.Add, stringResource(R.string.add)) } },
     ) { padding ->
         val l = budgets
         when {
@@ -278,7 +279,7 @@ fun BudgetEditScreen(nav: NavController, vm: BudgetEditViewModel = hiltViewModel
     AppScaffold(
         title = stringResource(if (vm.isNew) R.string.new_budget else R.string.edit_budget),
         onBack = { nav.popBackStack() },
-        actions = { if (!vm.isNew) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) } },
+        actions = { if (!vm.isNew) IconButton(onClick = { confirmDelete = true }) { Icon(PmGlyph.Delete, stringResource(R.string.delete)) } },
     ) { padding ->
         if (!vm.loaded) { LoadingState(Modifier.padding(padding)); return@AppScaffold }
         PmFormColumn(padding) {
@@ -335,7 +336,7 @@ fun BudgetDetailScreen(nav: NavController, vm: BudgetDetailViewModel = hiltViewM
     AppScaffold(
         title = d?.budget?.name ?: "",
         onBack = { nav.popBackStack() },
-        actions = { IconButton(onClick = { nav.navigate(Routes.budgetEdit(vm.id)) }) { Icon(Icons.Default.Edit, stringResource(R.string.edit)) } },
+        actions = { IconButton(onClick = { nav.navigate(Routes.budgetEdit(vm.id)) }) { Icon(PmGlyph.Edit, stringResource(R.string.edit)) } },
     ) { padding ->
         val detail = d ?: run { LoadingState(Modifier.padding(padding)); return@AppScaffold }
         val pm = LocalPm.current

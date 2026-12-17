@@ -25,6 +25,7 @@ data class TransactionRow(
     @ColumnInfo(name = "category_id") val categoryId: Long?,
     @ColumnInfo(name = "category_name") val categoryName: String?,
     @ColumnInfo(name = "category_color") val categoryColor: Int?,
+    @ColumnInfo(name = "category_icon") val categoryIcon: String? = null,
     @ColumnInfo(name = "subcategory_name") val subcategoryName: String?,
     val date: LocalDate,
     val note: String,
@@ -50,6 +51,7 @@ data class CategoryTotal(
     @ColumnInfo(name = "category_id") val categoryId: Long?,
     @ColumnInfo(name = "category_name") val categoryName: String?,
     @ColumnInfo(name = "category_color") val categoryColor: Int?,
+    @ColumnInfo(name = "category_icon") val categoryIcon: String? = null,
     @ColumnInfo(name = "total_minor") val totalMinor: Long,
 )
 

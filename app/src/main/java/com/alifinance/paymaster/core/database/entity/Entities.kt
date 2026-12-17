@@ -68,6 +68,26 @@ data class AccountEntity(
     @ColumnInfo(name = "project_id") val projectId: Long? = null,
     @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
+    /** Icon key (see PmIconCatalog); null shows the default for the account type. Added in schema 2. */
+    val icon: String? = null,
+)
+
+/**
+ * A collapsible group header shown inline with accounts. Group membership is positional, not a
+ * foreign key: a group's members are every account whose [AccountEntity.sortOrder] places it after
+ * this group and before the next one, in the combined accounts+groups order. Deleting a group never
+ * touches its member accounts. Added in schema 3.
+ */
+@Entity(tableName = "account_groups")
+data class AccountGroupEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String = "",
+    /** Whether to show a per-currency total of the group's members under its name. */
+    @ColumnInfo(name = "show_sum") val showSum: Boolean = true,
+    @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
+    /** When true, member accounts are hidden from the accounts list until expanded. */
+    val closed: Boolean = false,
+    @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
 )
 
 @Entity(
@@ -80,6 +100,8 @@ data class CategoryEntity(
     val kind: CategoryKind,
     val color: Int = 0,
     val archived: Boolean = false,
+    /** Icon key (see PmIconCatalog); null shows the first letter of the name. Added in schema 2. */
+    val icon: String? = null,
 )
 
 @Entity(

@@ -183,6 +183,26 @@ class PaymasterImportTest {
         assertTrue(report.complete)
     }
 
+    @Test fun iconChoicesSurviveImport() {
+        val src = File(dir, "paymaster.db"); PaymasterFixture.full(src)
+        SQLiteDatabase.openDatabase(src.path, null, SQLiteDatabase.OPEN_READWRITE).use { d ->
+            d.execSQL("UPDATE Category SET image = 'IC_KEYBORD_FOOD' WHERE id = 'C1'")
+            d.execSQL("UPDATE Category SET image = 'NONE' WHERE id = 'C3'")
+            d.execSQL("UPDATE Account SET image = 'IC_BANK_CARD_1' WHERE id = 'A1'")
+            d.execSQL("UPDATE Account SET image = 'IC_FUTURE_ICON' WHERE id = 'A2'")
+        }
+        val r = runImport(src)
+        val cats = runBlocking { target.categoryDao().observeAll().first() }.associate { it.name to it.icon }
+        assertEquals("IC_KEYBORD_FOOD", cats["Food"])
+        assertNull(cats["Salary"]) // NONE means no icon
+        val accs = runBlocking { target.accountDao().allWithBalances() }.associate { it.account.name to it.account.icon }
+        assertEquals("IC_BANK_CARD_1", accs["Card"])
+        // Unknown keys are kept rather than dropped, and counted in the report.
+        assertEquals("IC_FUTURE_ICON", accs["Cash USD"])
+        assertEquals(1, r.notes[Note.ICON_WITHOUT_EQUIVALENT])
+        assertTrue(r.complete)
+    }
+
     @Test fun everyRecordIsAccountedFor() {
         val src = File(dir, "paymaster.db"); PaymasterFixture.full(src)
         val r = runImport(src)

@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import com.alifinance.paymaster.R
+import com.alifinance.paymaster.core.ui.PmGlyph
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Savings
@@ -158,7 +159,7 @@ fun GoalsScreen(nav: NavController, vm: GoalsViewModel = hiltViewModel()) {
     AppScaffold(
         title = stringResource(R.string.goals),
         onBack = { nav.popBackStack() },
-        floatingActionButton = { PmFab(onClick = { nav.navigate(Routes.goalEdit()) }, Modifier.testTag("add_goal")) { Icon(Icons.Default.Add, stringResource(R.string.add)) } },
+        floatingActionButton = { PmFab(onClick = { nav.navigate(Routes.goalEdit()) }, Modifier.testTag("add_goal")) { Icon(PmGlyph.Add, stringResource(R.string.add)) } },
     ) { padding ->
         val l = goals
         when {
@@ -236,7 +237,7 @@ fun GoalEditScreen(nav: NavController, vm: GoalEditViewModel = hiltViewModel()) 
     AppScaffold(
         title = stringResource(if (vm.isNew) R.string.new_goal else R.string.edit_goal),
         onBack = { nav.popBackStack() },
-        actions = { if (!vm.isNew) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) } },
+        actions = { if (!vm.isNew) IconButton(onClick = { confirmDelete = true }) { Icon(PmGlyph.Delete, stringResource(R.string.delete)) } },
     ) { padding ->
         if (!vm.loaded) { LoadingState(Modifier.padding(padding)); return@AppScaffold }
         PmFormColumn(padding) {
@@ -291,7 +292,7 @@ fun GoalDetailScreen(nav: NavController, vm: GoalDetailViewModel = hiltViewModel
     AppScaffold(
         title = goal?.goal?.name ?: "",
         onBack = { nav.popBackStack() },
-        actions = { IconButton(onClick = { nav.navigate(Routes.goalEdit(vm.id)) }) { Icon(Icons.Default.Edit, stringResource(R.string.edit)) } },
+        actions = { IconButton(onClick = { nav.navigate(Routes.goalEdit(vm.id)) }) { Icon(PmGlyph.Edit, stringResource(R.string.edit)) } },
     ) { padding ->
         val g = goal ?: run { LoadingState(Modifier.padding(padding)); return@AppScaffold }
         val pm = LocalPm.current
@@ -304,7 +305,7 @@ fun GoalDetailScreen(nav: NavController, vm: GoalDetailViewModel = hiltViewModel
                         if (g.goal.note.isNotBlank()) Text(g.goal.note, color = pm.textSecondary, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PmButton(onClick = { dialog = false }, Modifier.weight(1f).testTag("contribute")) { Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.contribute)) }
+                            PmButton(onClick = { dialog = false }, Modifier.weight(1f).testTag("contribute")) { Icon(PmGlyph.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.contribute)) }
                             PmOutlineButton(onClick = { dialog = true }, Modifier.weight(1f), enabled = g.savedMinor > 0) { Icon(Icons.Default.Remove, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.withdraw)) }
                         }
                         TextButton(onClick = { vm.setCompleted(g.goal.completedAt == null) }) {
@@ -320,7 +321,7 @@ fun GoalDetailScreen(nav: NavController, vm: GoalDetailViewModel = hiltViewModel
                     contributions.forEach { c ->
                         PmRow(c.date.format(fmt) + if (c.note.isNotBlank()) " · ${c.note}" else "", chevron = false) {
                             AmountText(c.amountMinor, g.goal.currencyCode, color = if (c.amountMinor >= 0) pm.income else pm.expense, showSign = true)
-                            IconButton(onClick = { vm.remove(c) }) { Icon(Icons.Default.Delete, stringResource(R.string.delete), tint = pm.textSecondary) }
+                            IconButton(onClick = { vm.remove(c) }) { Icon(PmGlyph.Delete, stringResource(R.string.delete), tint = pm.textSecondary) }
                         }
                     }
                 }
