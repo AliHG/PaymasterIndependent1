@@ -1,11 +1,10 @@
 # Test report
 
-Run on 17 December 2026 with `./gradlew :app:testDebugUnitTest -Pscreenshots=true` (JDK 21, Robolectric 4.14.1 on Android SDK 34). Result: 73 tests, 73 passed, 0 failed, 0 skipped. Without `-Pscreenshots=true` the three screenshot runs are skipped, which is how CI runs them. Android Lint (`:app:lintDebug`) reports no issues.
+Run on 18 December 2026 with `./gradlew :app:testDebugUnitTest -Pscreenshots=true` (JDK 21, Robolectric 4.14.1 on Android SDK 34), a forced rerun with `--no-build-cache --rerun-tasks` to rule out stale results. Result: 92 tests, 92 passed, 0 failed, 0 skipped. Without `-Pscreenshots=true` the three screenshot runs are skipped, which is how CI runs them. Android Lint (`:app:lintDebug`) reports no issues.
 
 Every test runs on the JVM with Robolectric, which runs a real SQLite engine, so Room queries, foreign keys, transactions and file-based backups are exercised for real. The UI tests start the real `MainActivity` with Hilt and an in-memory database and drive it through Compose semantics.
 
 The screenshot runs render 35 screens each in light English, dark English and light Arabic with synthetic test data, and write PNGs to `app/build/screenshots/`. They check that every screen renders without crashing; the images are compared by eye (see `docs/UI_REDESIGN.md`).
-
 
 ## Money parsing, precision and CSV safety
 
@@ -62,6 +61,17 @@ The screenshot runs render 35 screens each in light English, dark English and li
 | goal Progress | pass |
 | project Summary | pass |
 
+## Icon catalog
+
+`IconCatalogTest`
+
+| Test | Result |
+|---|---|
+| every Key Has A Drawable That Loads | pass |
+| pickers Only Offer Known Keys | pass |
+| backgrounds Load And Old Names Still Resolve | pass |
+| seeded Categories Use Known Icons | pass |
+
 ## Accounts, transactions, sorting, transfers, budgets, goals, projects and schedules against a real Room database
 
 `RepositoryTest`
@@ -89,6 +99,24 @@ The screenshot runs render 35 screens each in light English, dark English and li
 | transfer Validation | pass |
 | income And Expense Update Balance | pass |
 
+## Account groups: ordering, visibility, totals and persistence
+
+`AccountGroupTest`
+
+| Test | Result |
+|---|---|
+| closed Group Hides Its Members Only | pass |
+| set Group Closed Persists | pass |
+| move Group Swaps Position With Its Neighbour | pass |
+| group Totals Sum Each Currency Separately And Skip Excluded Accounts | pass |
+| restore Group Recreates It With A New Id | pass |
+| deleting A Group Leaves Its Member Accounts Untouched | pass |
+| accounts Above The First Group Belong To No Group | pass |
+| group Members Are Accounts After It Up To The Next Group | pass |
+| orders Groups Before Accounts On A Tie And By Position | pass |
+| add Save And Delete Group Round Trip | pass |
+| move Group Is A No Op At The Edge | pass |
+
 ## Backup creation, restore, validation and rollback
 
 `BackupEngineTest`
@@ -112,6 +140,9 @@ The screenshot runs render 35 screens each in light English, dark English and li
 | Test | Result |
 |---|---|
 | foreign Keys Are Enforced | pass |
+| migration2 To3 Creates Account Groups Table And Keeps Existing Data | pass |
+| migration1 To2 Adds Icon Columns And Keeps Rows | pass |
+| restoring Schema1 Backup Upgrades It | pass |
 | exported Schema Matches Entities And All Migrations Validate | pass |
 | imports Starter Database Without Losing Records | pass |
 
@@ -130,6 +161,7 @@ The screenshot runs render 35 screens each in light English, dark English and li
 | end To End Replaces Live Data Through Staged Restore | pass |
 | every Record Is Accounted For | pass |
 | rejects Other Files | pass |
+| icon Choices Survive Import | pass |
 | budgets Goals And Schedules | pass |
 | accepts Bare Database File | pass |
 
@@ -185,7 +217,6 @@ The screenshot runs render 35 screens each in light English, dark English and li
 |---|---|
 | render All Screens | pass |
 
-
 ## Coverage against the brief
 
 | Required area | Where it is tested |
@@ -208,6 +239,9 @@ The screenshot runs render 35 screens each in light English, dark English and li
 | RTL | ArabicRtlTest checks the window is right-to-left with Arabic labels; the Arabic screenshot run renders every screen |
 | Sorting | RepositoryTest: sort orders |
 | Calculator keypad | AmountCalculatorTest; CriticalJourneysTest: calculator result is saved |
+| Icons (catalog, pickers, imported choices) | IconCatalogTest; PaymasterImportTest: icon choices survive import |
+| Account groups (add/rename/delete, reorder, collapse, totals) | AccountGroupTest |
+| Dashboard and transaction-list expand/collapse | covered indirectly by the screenshot runs rendering the dashboard and transactions screens in both expanded states; no dedicated unit test exercises the toggle itself yet (see "What is not covered") |
 
 ## Bugs the checks caught during development
 
@@ -215,6 +249,8 @@ The screenshot runs render 35 screens each in light English, dark English and li
 - Editing a transfer originally deleted and recreated its two ledger rows, which would have silently dropped attachments. Transfers are now updated in place, and a test checks the row ids survive an edit.
 - Monthly budgets anchored on the 31st could leave a day uncovered at the end of February. Periods are now computed from the anchor date and a test walks every day of a year to prove they are contiguous.
 - The first real-data run of the Paymaster importer showed it skipped zero-limit budgets without saying so and left out categories that had never been used. Both are now handled and covered by tests.
+- `AccountRepository.save()` never assigned a real `sort_order` to a newly created account (it always defaulted to 0), so display order silently fell back to alphabetical tie-breaking. Harmless on its own, but it produced ambiguous results once account groups needed meaningful interleaved positions. New accounts now get the next `sort_order`, same as a new group.
+- `BackupEngine.validateDatabase()` required every table of the *current* schema (account_groups included) on a database before Room's migrations had run, which would have broken restoring any backup made before the account-groups schema version. The required-tables check now only applies once a database already claims the current schema version; migrations add new tables before that check ever sees them. Caught by a forced full-suite run before this batch was pushed, not by the narrower test subsets run while building it.
 
 ## What is not covered
 
@@ -223,3 +259,5 @@ The screenshot runs render 35 screens each in light English, dark English and li
 - No real Paymaster 9.5 `.pbk` file was available, only the app's code and its older bundled database. The `.pbk` path is tested with files made the same way the app makes them.
 - Two UI steps (opening a transaction right after the drawer closes, and choosing a row in a newly opened picker sheet) call the element's own click action instead of a synthetic tap, because Robolectric drops the first injected touch in those situations. Comments in the test explain it.
 - Screenshots come from Robolectric's renderer. Dialogs are drawn centred by the capture code because Robolectric reports every window at the top-left corner, and the dim behind sheets is approximated.
+- The dashboard's and transactions screen's expand/collapse toggles, and the account-group reorder buttons, have unit coverage for their underlying state (AccountGroupTest, the settings persistence for dashboard sections) but no dedicated Compose UI test clicking the chevrons themselves; the screenshot runs only prove the expanded state renders.
+- Account-group reordering ended up as Move up/Down buttons rather than the long-press drag gesture in the prior "Flying Colors" attempt this was ported from — this app has no drag/swipe gestures anywhere else, and that kind of gesture/animation code proved fragile under this project's Robolectric screenshot harness. No drag gesture exists to test.
