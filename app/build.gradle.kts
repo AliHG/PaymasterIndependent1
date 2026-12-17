@@ -68,8 +68,9 @@ android {
     }
 
     sourceSets {
-        // Room schema JSON files are used by MigrationTestHelper.
-        getByName("test").assets.srcDir("$projectDir/schemas")
+        // Room schema JSON files are read by MigrationTestHelper. Under Robolectric the helper reads
+        // the app's merged assets, so the schemas ship in debug builds only (a few KB, never in release).
+        getByName("debug").assets.srcDir("$projectDir/schemas")
         getByName("androidTest").assets.srcDir("$projectDir/schemas")
     }
 
