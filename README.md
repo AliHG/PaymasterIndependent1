@@ -93,3 +93,7 @@ Strings live in `tools/strings_source.py` as English/Arabic pairs. Run `python3 
 - [Backup, restore and migration](docs/BACKUP_AND_MIGRATION.md)
 - [Test report](docs/TEST_REPORT.md)
 - [Known limitations](docs/KNOWN_LIMITATIONS.md)
+
+## Interface
+
+The interface follows Paymaster 9.5's look and navigation: a side drawer, a full-window gradient background, white 4dp cards under white section headers, and a transaction editor with a calculator keypad. Details, a screen-by-screen checklist and screenshots are in `docs/UI_REDESIGN.md` and `docs/screenshots/`. Every feature is included; there is no subscription or paid tier.

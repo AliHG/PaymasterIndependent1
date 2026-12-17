@@ -1,8 +1,11 @@
 # Test report
 
-Run on 17 December 2026 with `./gradlew :app:testDebugUnitTest` (JDK 21, Robolectric 4.14.1 on Android SDK 34). Result: 60 tests, 60 passed, 0 failed. Android Lint (`:app:lintDebug`) reports no errors and no warnings.
+Run on 17 December 2026 with `./gradlew :app:testDebugUnitTest -Pscreenshots=true` (JDK 21, Robolectric 4.14.1 on Android SDK 34). Result: 73 tests, 73 passed, 0 failed, 0 skipped. Without `-Pscreenshots=true` the three screenshot runs are skipped, which is how CI runs them. Android Lint (`:app:lintDebug`) reports no issues.
 
-Every test runs on the JVM with Robolectric, which runs a real SQLite engine, so Room queries, foreign keys, transactions and file-based backups are exercised for real. The same command runs in GitHub Actions on every push and pull request.
+Every test runs on the JVM with Robolectric, which runs a real SQLite engine, so Room queries, foreign keys, transactions and file-based backups are exercised for real. The UI tests start the real `MainActivity` with Hilt and an in-memory database and drive it through Compose semantics.
+
+The screenshot runs render 35 screens each in light English, dark English and light Arabic with synthetic test data, and write PNGs to `app/build/screenshots/`. They check that every screen renders without crashing; the images are compared by eye (see `docs/UI_REDESIGN.md`).
+
 
 ## Money parsing, precision and CSV safety
 
@@ -10,12 +13,23 @@ Every test runs on the JVM with Robolectric, which runs a real SQLite engine, so
 
 | Test | Result |
 |---|---|
-| percent and progress | pass |
-| csv escapes and blocks formulas | pass |
-| respects currency precision | pass |
-| parses common formats | pass |
-| rejects garbage | pass |
-| no floating point drift | pass |
+| percent And Progress | pass |
+| csv Escapes And Blocks Formulas | pass |
+| respects Currency Precision | pass |
+| parses Common Formats | pass |
+| rejects Garbage | pass |
+| no Floating Point Drift | pass |
+
+## Calculator keypad arithmetic
+
+`AmountCalculatorTest`
+
+| Test | Result |
+|---|---|
+| precedence And Exact Decimals | pass |
+| division Keeps Twelve Digits | pass |
+| keypad Editing | pass |
+| invalid Input Gives Null | pass |
 
 ## Scheduled transaction recurrence
 
@@ -23,9 +37,9 @@ Every test runs on the JVM with Robolectric, which runs a real SQLite engine, so
 
 | Test | Result |
 |---|---|
-| custom intervals | pass |
-| month end does not drift | pass |
-| due dates catch up and respect limits | pass |
+| custom Intervals | pass |
+| month End Does Not Drift | pass |
+| due Dates Catch Up And Respect Limits | pass |
 
 ## Budget periods and states
 
@@ -33,11 +47,11 @@ Every test runs on the JVM with Robolectric, which runs a real SQLite engine, so
 
 | Test | Result |
 |---|---|
-| history stops at start | pass |
-| weekly yearly and custom | pass |
-| monthly periods are contiguous even from the31st | pass |
-| calendar month | pass |
-| status states | pass |
+| history Stops At Start | pass |
+| weekly Yearly And Custom | pass |
+| monthly Periods Are Contiguous Even From The31st | pass |
+| calendar Month | pass |
+| status States | pass |
 
 ## Goal progress and project summary math
 
@@ -45,33 +59,35 @@ Every test runs on the JVM with Robolectric, which runs a real SQLite engine, so
 
 | Test | Result |
 |---|---|
-| goal progress | pass |
-| project summary | pass |
+| goal Progress | pass |
+| project Summary | pass |
 
-## Accounts, transactions, transfers, budgets, goals, projects and schedules against a real Room database
+## Accounts, transactions, sorting, transfers, budgets, goals, projects and schedules against a real Room database
 
 `RepositoryTest`
 
 | Test | Result |
 |---|---|
-| cross currency transfer | pass |
-| search and filters | pass |
-| budget spending and alerts | pass |
-| transfer moves money atomically | pass |
-| transaction validation | pass |
-| account validation | pass |
-| custom budget validation | pass |
-| deleting account removes its transfers on both sides | pass |
-| scheduled transactions catch up pause and end | pass |
-| deleting category keeps transactions uncategorized | pass |
-| budget without categories covers all expenses in its currency | pass |
-| project summary from links and dedicated accounts | pass |
-| goal contributions withdrawals and completion | pass |
-| scheduled transfer | pass |
-| create and edit account | pass |
-| manual schedules only remind and skip works | pass |
-| transfer validation | pass |
-| income and expense update balance | pass |
+| cross Currency Transfer | pass |
+| search And Filters | pass |
+| budget Spending And Alerts | pass |
+| transfer Moves Money Atomically | pass |
+| transaction Validation | pass |
+| account Validation | pass |
+| sort Orders | pass |
+| observe Row Follows Edits And Deletion | pass |
+| custom Budget Validation | pass |
+| deleting Account Removes Its Transfers On Both Sides | pass |
+| scheduled Transactions Catch Up Pause And End | pass |
+| deleting Category Keeps Transactions Uncategorized | pass |
+| budget Without Categories Covers All Expenses In Its Currency | pass |
+| project Summary From Links And Dedicated Accounts | pass |
+| goal Contributions Withdrawals And Completion | pass |
+| scheduled Transfer | pass |
+| create And Edit Account | pass |
+| manual Schedules Only Remind And Skip Works | pass |
+| transfer Validation | pass |
+| income And Expense Update Balance | pass |
 
 ## Backup creation, restore, validation and rollback
 
@@ -79,15 +95,15 @@ Every test runs on the JVM with Robolectric, which runs a real SQLite engine, so
 
 | Test | Result |
 |---|---|
-| rejects path traversal entries | pass |
-| rejects non backup files | pass |
-| failed preparation never touches live data | pass |
-| rejects backup from newer schema | pass |
-| failed verification rolls back everything | pass |
-| rejects tampered database | pass |
-| restore replaces data and attachments | pass |
-| rejected staging leaves no files behind | pass |
-| backup contains consistent database and attachments | pass |
+| rejects Path Traversal Entries | pass |
+| rejects Non Backup Files | pass |
+| failed Preparation Never Touches Live Data | pass |
+| rejects Backup From Newer Schema | pass |
+| failed Verification Rolls Back Everything | pass |
+| rejects Tampered Database | pass |
+| restore Replaces Data And Attachments | pass |
+| rejected Staging Leaves No Files Behind | pass |
+| backup Contains Consistent Database And Attachments | pass |
 
 ## Schema validation, foreign keys and starter-database import
 
@@ -95,9 +111,9 @@ Every test runs on the JVM with Robolectric, which runs a real SQLite engine, so
 
 | Test | Result |
 |---|---|
-| foreign keys are enforced | pass |
-| exported schema matches entities and all migrations validate | pass |
-| imports starter database without losing records | pass |
+| foreign Keys Are Enforced | pass |
+| exported Schema Matches Entities And All Migrations Validate | pass |
+| imports Starter Database Without Losing Records | pass |
 
 ## Paymaster 9.5 backup import
 
@@ -105,17 +121,17 @@ Every test runs on the JVM with Robolectric, which runs a real SQLite engine, so
 
 | Test | Result |
 |---|---|
-| balances match paymaster exactly | pass |
-| older schema version56 imports | pass |
-| history details survive | pass |
-| archive paths cannot escape the work folder | pass |
-| reads encrypted pbk without changing it | pass |
-| transfers use paymaster rate conventions | pass |
-| end to end replaces live data through staged restore | pass |
-| every record is accounted for | pass |
-| rejects other files | pass |
-| budgets goals and schedules | pass |
-| accepts bare database file | pass |
+| balances Match Paymaster Exactly | pass |
+| older Schema Version56 Imports | pass |
+| history Details Survive | pass |
+| archive Paths Cannot Escape The Work Folder | pass |
+| reads Encrypted Pbk Without Changing It | pass |
+| transfers Use Paymaster Rate Conventions | pass |
+| end To End Replaces Live Data Through Staged Restore | pass |
+| every Record Is Accounted For | pass |
+| rejects Other Files | pass |
+| budgets Goals And Schedules | pass |
+| accepts Bare Database File | pass |
 
 ## UI journeys through the real app (Hilt, Compose, Room)
 
@@ -123,13 +139,52 @@ Every test runs on the JVM with Robolectric, which runs a real SQLite engine, so
 
 | Test | Result |
 |---|---|
-| invalid amount shows error and saves nothing | pass |
-| transfer between accounts moves money | pass |
-| first run add account then expense updates dashboard | pass |
+| invalid Amount Shows Error And Saves Nothing | pass |
+| transfer Between Accounts Moves Money | pass |
+| calculator Result Is Saved | pass |
+| detail Screen Deletes Transaction | pass |
+| first Run Add Account Then Expense Updates Dashboard | pass |
 
-The Paymaster import tests build their source databases from the real Paymaster 9.5 table definitions (schema 94 and 56) filled with synthetic data, and package them as AES-256 `.pbk` files the same way Paymaster does.
+## First launch onboarding
 
-In addition, the importer was run once, locally and outside the test suite, against the database bundled inside the Paymaster export (schema 56, 2,821 income and expense rows, 507 transfers, 33 accounts). Every row was accounted for, all 29 live account balances matched Paymaster exactly, and the source file was unchanged. That run is not part of the repository because the bundled database appears to hold someone's real financial records.
+`OnboardingTest`
+
+| Test | Result |
+|---|---|
+| first Launch Shows Onboarding Once | pass |
+
+## Arabic and right-to-left layout
+
+`ArabicRtlTest`
+
+| Test | Result |
+|---|---|
+| drawer And Titles Are Arabic And Right To Left | pass |
+
+## Screenshot run, light theme, English
+
+`ScreenshotsLightEn`
+
+| Test | Result |
+|---|---|
+| render All Screens | pass |
+
+## Screenshot run, dark theme, English
+
+`ScreenshotsDarkEn`
+
+| Test | Result |
+|---|---|
+| render All Screens | pass |
+
+## Screenshot run, light theme, Arabic (RTL)
+
+`ScreenshotsLightAr`
+
+| Test | Result |
+|---|---|
+| render All Screens | pass |
+
 
 ## Coverage against the brief
 
@@ -147,7 +202,12 @@ In addition, the importer was run once, locally and outside the test suite, agai
 | Backup restoration | BackupEngineTest: restore replaces data and attachments |
 | Failed restoration and rollback | BackupEngineTest: failed verification rolls back, failed preparation never touches live data, tampered and unsafe files rejected |
 | Data migration from Paymaster | PaymasterImportTest; MigrationTest for the starter build |
-| UI tests for critical journeys | CriticalJourneysTest |
+| UI tests for critical journeys | CriticalJourneysTest: first account and expense, invalid amount, calculator result, transfer, details and delete |
+| Navigation | CriticalJourneysTest uses the side drawer for every section change; ArabicRtlTest opens Settings from the drawer |
+| Onboarding | OnboardingTest |
+| RTL | ArabicRtlTest checks the window is right-to-left with Arabic labels; the Arabic screenshot run renders every screen |
+| Sorting | RepositoryTest: sort orders |
+| Calculator keypad | AmountCalculatorTest; CriticalJourneysTest: calculator result is saved |
 
 ## Bugs the checks caught during development
 
@@ -161,4 +221,5 @@ In addition, the importer was run once, locally and outside the test suite, agai
 - No instrumented tests on a physical device or emulator: this build environment has no hardware virtualization. Robolectric covers the same code paths, but real-device behaviour (the system file picker, notification delivery, WorkManager timing in Doze, per-app language switching on Android 12 and older) has not been exercised.
 - The minified release build was built but not launched.
 - No real Paymaster 9.5 `.pbk` file was available, only the app's code and its older bundled database. The `.pbk` path is tested with files made the same way the app makes them.
-- One UI step (choosing the Transfer tab) triggers the button's click action directly instead of a synthetic tap, because Robolectric drops the first injected tap on that Material 3 segmented button. A comment in the test explains it.
+- Two UI steps (opening a transaction right after the drawer closes, and choosing a row in a newly opened picker sheet) call the element's own click action instead of a synthetic tap, because Robolectric drops the first injected touch in those situations. Comments in the test explain it.
+- Screenshots come from Robolectric's renderer. Dialogs are drawn centred by the capture code because Robolectric reports every window at the top-left corner, and the dim behind sheets is approximated.
