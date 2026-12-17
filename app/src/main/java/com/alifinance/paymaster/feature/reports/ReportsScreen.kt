@@ -42,6 +42,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import com.alifinance.paymaster.R
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.sp
+import com.alifinance.paymaster.core.ui.LocalPm
+import com.alifinance.paymaster.core.ui.PmCard
+import com.alifinance.paymaster.core.ui.PmTabs
 import com.alifinance.paymaster.core.common.DateRange
 import com.alifinance.paymaster.core.common.Dates
 import com.alifinance.paymaster.core.common.Money
@@ -216,28 +227,34 @@ fun ReportsScreen(nav: NavController, vm: ReportsViewModel = hiltViewModel()) {
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri -> uri?.let(vm::exportCsv) }
-    val sem = LocalSemantic.current
+    val sem = LocalPm.current.let { com.alifinance.paymaster.core.ui.Semantic(it.income, it.expense) }
     AppScaffold(
-        title = stringResource(R.string.nav_reports),
+        title = stringResource(R.string.nav_charts),
         snackbar = snackbar,
         actions = { IconButton(onClick = { exporter.launch(vm.suggestedName()) }) { Icon(Icons.Default.FileDownload, stringResource(R.string.export_csv)) } },
     ) { padding ->
         val d = data ?: run { LoadingState(Modifier.padding(padding)); return@AppScaffold }
         val q = d.query
-        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(8.dp, 4.dp, 8.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             item {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RangePreset.entries.forEach { p -> FilterChip(q.preset == p, { vm.setPreset(p) }, { Text(stringResource(presetRes(p))) }) }
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    RangePreset.entries.forEach { p ->
+                        val on = q.preset == p
+                        Text(
+                            stringResource(presetRes(p)), color = if (on) LocalPm.current.text else Color.White, fontSize = 14.sp,
+                            modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (on) Color.White else Color(0x33FFFFFF))
+                                .clickable { vm.setPreset(p) }.padding(horizontal = 14.dp, vertical = 7.dp).testTag("preset_${p.name}"),
+                        )
+                    }
                 }
-                if (q.preset == RangePreset.CUSTOM) {
-                    Spacer(Modifier.height(8.dp))
-                    DateField(stringResource(R.string.from), q.range.start, { vm.setCustom(it, null) })
-                    Spacer(Modifier.height(8.dp))
-                    DateField(stringResource(R.string.to), q.range.end, { vm.setCustom(null, it) })
+                PmCard(Modifier.padding(top = 4.dp)) {
+                    if (q.preset == RangePreset.CUSTOM) {
+                        DateField(stringResource(R.string.from), q.range.start, { vm.setCustom(it, null) })
+                        DateField(stringResource(R.string.to), q.range.end, { vm.setCustom(null, it) })
+                    }
+                    Selector(stringResource(R.string.account), d.accounts, d.accounts.firstOrNull { it.id == q.accountId }, { it.name }, { vm.selectAccount(it.id) },
+                        noneLabel = stringResource(R.string.all_accounts), onNone = { vm.selectAccount(null) })
                 }
-                Spacer(Modifier.height(8.dp))
-                Selector(stringResource(R.string.account), d.accounts, d.accounts.firstOrNull { it.id == q.accountId }, { it.name }, { vm.selectAccount(it.id) },
-                    noneLabel = stringResource(R.string.all_accounts), onNone = { vm.selectAccount(null) })
             }
             item {
                 val inc = d.totals.filter { it.type == TransactionType.INCOME }.sumOf { it.totalMinor }
@@ -253,13 +270,11 @@ fun ReportsScreen(nav: NavController, vm: ReportsViewModel = hiltViewModel()) {
             }
             item {
                 SectionCard(title = stringResource(R.string.category_breakdown)) {
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        listOf(TransactionType.EXPENSE, TransactionType.INCOME).forEachIndexed { i, t ->
-                            SegmentedButton(q.categoryType == t, { vm.setType(t) }, SegmentedButtonDefaults.itemShape(i, 2)) {
-                                Text(stringResource(if (t == TransactionType.EXPENSE) R.string.expenses else R.string.income))
-                            }
-                        }
-                    }
+                    PmTabs(
+                        listOf(TransactionType.EXPENSE, TransactionType.INCOME), q.categoryType,
+                        label = { t -> stringResource(if (t == TransactionType.EXPENSE) R.string.expenses else R.string.income) },
+                        onSelect = { vm.setType(it) }, modifier = Modifier.border(1.dp, LocalPm.current.divider, RoundedCornerShape(4.dp)),
+                    )
                     Spacer(Modifier.height(8.dp))
                     if (d.categories.isEmpty()) {
                         Text(stringResource(R.string.no_data_range), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -321,7 +336,7 @@ fun ReportsScreen(nav: NavController, vm: ReportsViewModel = hiltViewModel()) {
                     } else if (d.balanceHistory.isNotEmpty()) {
                         val acc = d.accounts.firstOrNull { it.id == q.accountId }
                         val df = DateTimeFormatter.ofPattern("d MMM")
-                        LineChart(d.balanceHistory.map { it.second }, d.balanceHistory.map { it.first.format(df) }, acc?.currencyCode ?: d.currency, MaterialTheme.colorScheme.primary)
+                        LineChart(d.balanceHistory.map { it.second }, d.balanceHistory.map { it.first.format(df) }, acc?.currencyCode ?: d.currency, LocalPm.current.accent)
                     }
                 }
             }

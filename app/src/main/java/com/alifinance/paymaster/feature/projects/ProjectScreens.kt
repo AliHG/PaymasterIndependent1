@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -46,6 +47,24 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import com.alifinance.paymaster.R
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.foundation.layout.Box
+import com.alifinance.paymaster.core.ui.LocalPm
+import com.alifinance.paymaster.core.ui.PmButton
+import com.alifinance.paymaster.core.ui.PmCaption
+import com.alifinance.paymaster.core.ui.PmCard
+import com.alifinance.paymaster.core.ui.PmDimens
+import com.alifinance.paymaster.core.ui.PmDivider
+import com.alifinance.paymaster.core.ui.PmFab
+import com.alifinance.paymaster.core.ui.PmFormColumn
+import com.alifinance.paymaster.core.ui.PmFormError
+import com.alifinance.paymaster.core.ui.PmIconBadge
+import com.alifinance.paymaster.core.ui.PmRow
+import com.alifinance.paymaster.core.ui.PmSaveButton
+import com.alifinance.paymaster.core.ui.PmSectionHeader
+import com.alifinance.paymaster.core.ui.PmSwitchRow
+import com.alifinance.paymaster.core.ui.PmTabs
+import com.alifinance.paymaster.core.ui.PmTextField
 import com.alifinance.paymaster.core.common.Money
 import com.alifinance.paymaster.core.database.entity.ProjectEntity
 import com.alifinance.paymaster.core.database.entity.TransactionType
@@ -120,13 +139,13 @@ fun ProjectsScreen(nav: NavController, vm: ProjectsViewModel = hiltViewModel()) 
     AppScaffold(
         title = stringResource(R.string.projects),
         onBack = { nav.popBackStack() },
-        floatingActionButton = { FloatingActionButton(onClick = { nav.navigate(Routes.projectEdit()) }, Modifier.testTag("add_project")) { Icon(Icons.Default.Add, stringResource(R.string.add)) } },
+        floatingActionButton = { PmFab(onClick = { nav.navigate(Routes.projectEdit()) }, Modifier.testTag("add_project")) { Icon(Icons.Default.Add, stringResource(R.string.add)) } },
     ) { padding ->
         val l = projects
         when {
             l == null -> LoadingState(Modifier.padding(padding))
             l.isEmpty() -> EmptyState(Icons.Default.Work, R.string.empty_projects_title, R.string.empty_projects_msg, Modifier.padding(padding))
-            else -> LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 88.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            else -> LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(8.dp, 4.dp, 8.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(l, key = { it.project.id }) { p ->
                     SectionCard(
                         title = p.project.name + if (p.project.archived) " · " + stringResource(R.string.archived) else "",
@@ -153,7 +172,7 @@ class ProjectEditViewModel @Inject constructor(
     var budget by mutableStateOf("")
     var startDate by mutableStateOf<java.time.LocalDate?>(null)
     var endDate by mutableStateOf<java.time.LocalDate?>(null)
-    var color by mutableStateOf(PaletteColors[2])
+    var color by mutableIntStateOf(PaletteColors[2])
     var archived by mutableStateOf(false)
     var error by mutableStateOf<Throwable?>(null)
     private var original: ProjectEntity? = null
@@ -196,21 +215,19 @@ fun ProjectEditScreen(nav: NavController, vm: ProjectEditViewModel = hiltViewMod
         actions = { if (!vm.isNew) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) } },
     ) { padding ->
         if (!vm.loaded) { LoadingState(Modifier.padding(padding)); return@AppScaffold }
-        Column(Modifier.padding(padding).padding(16.dp).imePadding().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(vm.name, { vm.name = it }, label = { Text(stringResource(R.string.name)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("project_name"))
-            OutlinedTextField(vm.description, { vm.description = it }, label = { Text(stringResource(R.string.description)) }, minLines = 2, modifier = Modifier.fillMaxWidth())
-            Selector(stringResource(R.string.currency), CurrencyChoices, vm.currency, { it }, { vm.currency = it })
+        PmFormColumn(padding) {
+            PmTextField(vm.name, { vm.name = it }, label = { Text(stringResource(R.string.name)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("project_name"))
+            PmTextField(vm.description, { vm.description = it }, label = { Text(stringResource(R.string.description)) }, minLines = 2, modifier = Modifier.fillMaxWidth())
+            com.alifinance.paymaster.core.ui.CurrencySelector(stringResource(R.string.currency), vm.currency, { vm.currency = it })
             MoneyField(vm.budget, { vm.budget = it }, stringResource(R.string.project_budget_optional), vm.currency)
             DateField(stringResource(R.string.start_date), vm.startDate, { vm.startDate = it }, clearable = true)
             DateField(stringResource(R.string.end_date), vm.endDate, { vm.endDate = it }, clearable = true)
-            Text(stringResource(R.string.color), style = MaterialTheme.typography.labelLarge)
+            PmCaption(stringResource(R.string.color))
             ColorPicker(vm.color) { vm.color = it }
-            if (!vm.isNew) Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.archive_project), Modifier.weight(1f)); Switch(vm.archived, { vm.archived = it })
-            }
-            Text(stringResource(R.string.project_hint), style = MaterialTheme.typography.bodySmall)
-            vm.error?.let { Text(stringResource(it.messageRes()), color = MaterialTheme.colorScheme.error) }
-            Button(onClick = { vm.save() }, modifier = Modifier.fillMaxWidth().testTag("save")) { Text(stringResource(R.string.save)) }
+            if (!vm.isNew) PmSwitchRow(stringResource(R.string.archive_project), null, vm.archived) { vm.archived = it }
+            PmCaption(stringResource(R.string.project_hint))
+            vm.error?.let { Box(Modifier.padding(12.dp)) { PmFormError(it) } }
+            PmSaveButton(onClick = { vm.save() })
         }
     }
     if (confirmDelete) ConfirmDialog(stringResource(R.string.delete_project_title), stringResource(R.string.delete_project_msg), onConfirm = { vm.delete() }, onDismiss = { confirmDelete = false })
@@ -237,14 +254,14 @@ fun ProjectDetailScreen(nav: NavController, vm: ProjectDetailViewModel = hiltVie
         title = project?.project?.name ?: "",
         onBack = { nav.popBackStack() },
         actions = { IconButton(onClick = { nav.navigate(Routes.projectEdit(vm.id)) }) { Icon(Icons.Default.Edit, stringResource(R.string.edit)) } },
-        floatingActionButton = { FloatingActionButton(onClick = { nav.navigate(Routes.txEdit(projectId = vm.id)) }) { Icon(Icons.Default.Add, stringResource(R.string.add_transaction)) } },
+        floatingActionButton = { PmFab(onClick = { nav.navigate(Routes.txEdit(projectId = vm.id)) }) { Icon(Icons.Default.Add, stringResource(R.string.add_transaction)) } },
     ) { padding ->
         val p = project
         val r = rows
         if (p == null || r == null) { LoadingState(Modifier.padding(padding)); return@AppScaffold }
         LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
             item {
-                SectionCard(Modifier.padding(16.dp), title = stringResource(R.string.project_report)) {
+                SectionCard(Modifier.padding(horizontal = 8.dp), title = stringResource(R.string.project_report)) {
                     if (p.project.description.isNotBlank()) Text(p.project.description, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 8.dp))
                     if (p.project.startDate != null || p.project.endDate != null) {
                         Text(listOfNotNull(p.project.startDate?.format(fmt), p.project.endDate?.format(fmt)).joinToString(" – "), style = MaterialTheme.typography.bodySmall)
@@ -259,14 +276,14 @@ fun ProjectDetailScreen(nav: NavController, vm: ProjectDetailViewModel = hiltVie
                 val slices = expenses.groupBy { it.categoryId }.map { (cid, items) ->
                     Slice(cid ?: -1L, items.first().categoryName ?: unc, items.sumOf { it.amountMinor }, colorOr(items.first().categoryColor, fallback))
                 }.sortedByDescending { it.value }
-                SectionCard(Modifier.padding(horizontal = 16.dp), title = stringResource(R.string.expense_breakdown)) {
+                SectionCard(Modifier.padding(horizontal = 8.dp), title = stringResource(R.string.expense_breakdown)) {
                     DonutChart(slices, p.project.currencyCode, selected, { selected = it }, stringResource(R.string.expenses))
                 }
             }
-            item { Text(stringResource(R.string.nav_transactions), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp)) }
+            item { PmSectionHeader(stringResource(R.string.nav_transactions), Icons.AutoMirrored.Filled.ReceiptLong, Modifier.padding(horizontal = 8.dp)) }
             if (r.isEmpty()) item { EmptyState(Icons.Default.Work, R.string.empty_tx_title, R.string.empty_project_tx_msg) }
             val shown = if (selected == null) r else r.filter { (it.categoryId ?: -1L) == selected && it.type == TransactionType.EXPENSE }
-            transactionList(shown, fmt) { nav.navigate(Routes.txEdit(it.id)) }
+            transactionList(shown, fmt) { nav.navigate(Routes.transaction(it.id)) }
         }
     }
 }

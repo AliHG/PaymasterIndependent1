@@ -41,6 +41,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import com.alifinance.paymaster.R
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Color
+import com.alifinance.paymaster.core.ui.LocalPm
+import com.alifinance.paymaster.core.ui.PmButton
+import com.alifinance.paymaster.core.ui.PmCard
+import com.alifinance.paymaster.core.ui.PmOutlineButton
 import com.alifinance.paymaster.backup.BackupEngine
 import com.alifinance.paymaster.backup.BackupEngine.BackupException.Code
 import com.alifinance.paymaster.backup.BackupManager
@@ -206,34 +212,34 @@ fun BackupScreen(nav: NavController, vm: BackupViewModel = hiltViewModel()) {
     val sem = LocalSemantic.current
     val working = vm.ui is BackupUi.Working
 
-    AppScaffold(title = stringResource(R.string.backup_restore), onBack = { nav.popBackStack() }) { padding ->
-        Column(Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    AppScaffold(title = stringResource(R.string.nav_data), onBack = { nav.popBackStack() }) { padding ->
+        Column(Modifier.padding(padding).padding(horizontal = 8.dp).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
             SectionCard(title = stringResource(R.string.create_backup)) {
                 Text(stringResource(R.string.create_backup_desc))
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = { createDoc.launch(vm.fileName()) }, enabled = !working, modifier = Modifier.testTag("create_backup")) {
-                    Icon(Icons.Default.Backup, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.create_backup))
+                PmButton(onClick = { createDoc.launch(vm.fileName()) }, enabled = !working, modifier = Modifier.testTag("create_backup")) {
+                    Icon(Icons.Default.Backup, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.create_backup))
                 }
             }
             SectionCard(title = stringResource(R.string.restore_backup)) {
                 Text(stringResource(R.string.restore_backup_desc))
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = { openDoc.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, enabled = !working) {
-                    Icon(Icons.Default.Restore, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.restore_backup))
+                PmOutlineButton(onClick = { openDoc.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, enabled = !working) {
+                    Icon(Icons.Default.Restore, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.restore_backup))
                 }
             }
             SectionCard(title = stringResource(R.string.pm_import_title)) {
                 Text(stringResource(R.string.pm_import_desc))
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = { paymasterDoc.launch(arrayOf("*/*")) }, enabled = !working, modifier = Modifier.testTag("import_paymaster")) {
-                    Icon(Icons.Default.Restore, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.pm_import_button))
+                PmOutlineButton(onClick = { paymasterDoc.launch(arrayOf("*/*")) }, enabled = !working, modifier = Modifier.testTag("import_paymaster")) {
+                    Icon(Icons.Default.Restore, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.pm_import_button))
                 }
             }
             SectionCard(title = stringResource(R.string.data_export)) {
                 Text(stringResource(R.string.data_export_desc))
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = { csvDoc.launch("paymaster-transactions.csv") }, enabled = !working) {
-                    Icon(Icons.Default.FileDownload, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.export_csv))
+                PmOutlineButton(onClick = { csvDoc.launch("paymaster-transactions.csv") }, enabled = !working) {
+                    Icon(Icons.Default.FileDownload, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.export_csv))
                 }
             }
             vm.paymasterReport?.let { report ->
@@ -243,9 +249,9 @@ fun BackupScreen(nav: NavController, vm: BackupViewModel = hiltViewModel()) {
                 SectionCard(title = stringResource(R.string.legacy_import_report)) { Text(report, style = MaterialTheme.typography.bodySmall) }
             }
             when (val s = vm.ui) {
-                BackupUi.Working -> CircularProgressIndicator()
-                is BackupUi.Success -> StatusLine(Icons.Default.CheckCircle, s.message, sem.income)
-                is BackupUi.Failure -> StatusLine(Icons.Default.ErrorOutline, s.message, MaterialTheme.colorScheme.error)
+                BackupUi.Working -> CircularProgressIndicator(Modifier.padding(16.dp), color = Color.White)
+                is BackupUi.Success -> StatusLine(Icons.Default.CheckCircle, s.message, LocalPm.current.income)
+                is BackupUi.Failure -> StatusLine(Icons.Default.ErrorOutline, s.message, LocalPm.current.delete)
                 else -> Unit
             }
         }
@@ -296,8 +302,10 @@ fun BackupScreen(nav: NavController, vm: BackupViewModel = hiltViewModel()) {
 
 @Composable
 private fun StatusLine(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, color: androidx.compose.ui.graphics.Color) {
-    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth()) {
-        Icon(icon, null, tint = color); Spacer(Modifier.width(8.dp)); Text(text, color = color)
+    PmCard(Modifier.padding(top = 8.dp)) {
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(12.dp)) {
+            Icon(icon, null, tint = color); Spacer(Modifier.width(8.dp)); Text(text, color = color, modifier = Modifier.testTag("backup_status"))
+        }
     }
 }
 

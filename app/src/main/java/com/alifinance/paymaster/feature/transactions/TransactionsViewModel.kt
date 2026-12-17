@@ -31,6 +31,7 @@ import com.alifinance.paymaster.data.TransactionFilter
 import com.alifinance.paymaster.data.TransactionRepository
 import com.alifinance.paymaster.data.TransferDraft
 import com.alifinance.paymaster.data.ValidationException
+import com.alifinance.paymaster.domain.AmountCalculator
 import com.alifinance.paymaster.domain.Clock
 import com.alifinance.paymaster.domain.Recurrence
 import com.alifinance.paymaster.work.BudgetAlertChecker
@@ -215,7 +216,7 @@ class TransactionEditViewModel @Inject constructor(
             try {
                 val acc = accountId ?: throw ValidationException(ValidationException.Reason.ACCOUNT_REQUIRED)
                 val cur = currencyOf(acc)
-                val minor = Money.parse(amount, cur) ?: throw ValidationException(ValidationException.Reason.AMOUNT_REQUIRED)
+                val minor = resolveAmount(amount, cur) ?: throw ValidationException(ValidationException.Reason.AMOUNT_REQUIRED)
                 var savedTxId: Long
                 if (mode == EntryMode.TRANSFER) {
                     val to = toAccountId ?: throw ValidationException(ValidationException.Reason.ACCOUNT_REQUIRED)
@@ -271,7 +272,63 @@ class TransactionEditViewModel @Inject constructor(
         _done.tryEmit(Unit)
     }
 
+    /** Replaces a keypad expression such as "12+3×2" with its result, rounded to the currency. */
+    fun evaluateAmount() {
+        if (!AmountCalculator.isExpression(amount)) return
+        val cur = currencyOf(accountId)
+        resolveAmount(amount, cur)?.let { amount = Money.toInput(it, cur) }
+    }
+
+    private fun resolveAmount(text: String, cur: String): Long? {
+        if (!AmountCalculator.isExpression(text)) return Money.parse(text, cur)
+        val value = AmountCalculator.evaluate(text) ?: return null
+        val rounded = value.setScale(Money.fractionDigits(cur), java.math.RoundingMode.HALF_UP)
+        return Money.parse(rounded.toPlainString(), cur)
+    }
+
     fun removeAttachment(id: Long) = viewModelScope.launch { attachmentStore.remove(id) }
 
     fun today(): LocalDate = clock.today()
+}
+
+
+@HiltViewModel
+class TransactionDetailViewModel @Inject constructor(
+    handle: SavedStateHandle,
+    private val transactions: TransactionRepository,
+    private val attachmentStore: AttachmentStore,
+    private val clock: Clock,
+) : ViewModel() {
+    private val id: Long = handle["id"] ?: 0L
+    private var seen = false
+
+    /** True once the transaction no longer exists (deleted here or from the editor). */
+    var gone by mutableStateOf(false); private set
+
+    val row: StateFlow<TransactionRow?> = transactions.observeRow(id)
+        .map { r -> if (r != null) seen = true else if (seen) gone = true; r }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val attachments: StateFlow<List<AttachmentEntity>> = transactions.observeAttachments(id)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun delete() = viewModelScope.launch {
+        transactions.delete(id)
+        attachmentStore.cleanupOrphans()
+        gone = true
+    }
+
+    /** Copies an income or expense to today. Transfers are not duplicated from here. */
+    fun duplicate(onCreated: (Long) -> Unit) = viewModelScope.launch {
+        val tx = transactions.get(id) ?: return@launch
+        if (tx.transferId != null) return@launch
+        val newId = transactions.save(
+            TransactionDraft(
+                type = tx.type, accountId = tx.accountId, amountMinor = tx.amountMinor, categoryId = tx.categoryId,
+                subcategoryId = tx.subcategoryId, date = clock.today(), note = tx.note, description = tx.description,
+                projectId = transactions.projectOf(tx.id),
+            ),
+        )
+        onCreated(newId)
+    }
 }

@@ -1,6 +1,28 @@
 package com.alifinance.paymaster.feature.dashboard
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.EventRepeat
+import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.alifinance.paymaster.core.database.entity.ScheduleKind
+import com.alifinance.paymaster.core.ui.LocalPm
+import com.alifinance.paymaster.core.ui.PmButton
+import com.alifinance.paymaster.core.ui.PmCard
+import com.alifinance.paymaster.core.ui.PmDimens
+import com.alifinance.paymaster.core.ui.PmDivider
+import com.alifinance.paymaster.core.ui.PmFab
+import com.alifinance.paymaster.core.ui.PmRow
+import com.alifinance.paymaster.core.ui.PmSectionHeader
+import com.alifinance.paymaster.core.ui.PmTabs
+import com.alifinance.paymaster.feature.accounts.AccountRowItem
+import com.alifinance.paymaster.feature.accounts.AccountTotals
+import com.alifinance.paymaster.feature.transactions.dayLabel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -143,10 +165,10 @@ class DashboardViewModel @Inject constructor(
 fun DashboardScreen(nav: NavController, vm: DashboardViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     AppScaffold(
-        title = stringResource(R.string.app_name),
-        actions = { IconButton(onClick = { nav.navigate(Routes.SETTINGS) }) { Icon(Icons.Default.Settings, stringResource(R.string.settings)) } },
+        title = stringResource(R.string.nav_dashboard),
+        actions = { IconButton(onClick = { nav.navigate(Routes.TRANSACTIONS) }) { Icon(Icons.Default.Search, stringResource(R.string.search)) } },
         floatingActionButton = {
-            FloatingActionButton(onClick = { nav.navigate(Routes.txEdit()) }, modifier = Modifier.testTag("dashboard_add")) {
+            PmFab(onClick = { nav.navigate(Routes.txEdit()) }, modifier = Modifier.testTag("dashboard_add")) {
                 Icon(Icons.Default.Add, stringResource(R.string.add_transaction))
             }
         },
@@ -155,7 +177,7 @@ fun DashboardScreen(nav: NavController, vm: DashboardViewModel = hiltViewModel()
         if (s == null) { LoadingState(Modifier.padding(padding)); return@AppScaffold }
         if (s.accounts.isEmpty()) {
             EmptyState(Icons.Default.Insights, R.string.welcome_title, R.string.welcome_msg, Modifier.padding(padding)) {
-                Button(onClick = { nav.navigate(Routes.accountEdit()) }, modifier = Modifier.testTag("welcome_add_account")) { Text(stringResource(R.string.add_first_account)) }
+                PmButton(onClick = { nav.navigate(Routes.accountEdit()) }, modifier = Modifier.testTag("welcome_add_account")) { Text(stringResource(R.string.add_first_account).uppercase()) }
             }
             return@AppScaffold
         }
@@ -163,121 +185,122 @@ fun DashboardScreen(nav: NavController, vm: DashboardViewModel = hiltViewModel()
     }
 }
 
+/**
+ * Same structure as Paymaster's main screen: an Accounts card and a Transactions card, each under a
+ * white section header on the background, followed by this app's period summary and charts.
+ */
 @Composable
 private fun DashboardContent(s: DashboardState, nav: NavController, vm: DashboardViewModel, modifier: Modifier) {
-    val sem = LocalSemantic.current
+    val pm = LocalPm.current
     var selectedCategory by rememberSaveable { mutableStateOf<Long?>(null) }
     var selectedBar by rememberSaveable { mutableStateOf<Int?>(null) }
     val fmt = rememberDateFormatter()
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 88.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val inset = Modifier.padding(horizontal = PmDimens.cardInset)
+    LazyColumn(modifier.fillMaxSize().testTag("dashboard_list"), contentPadding = PaddingValues(bottom = 96.dp)) {
         item {
-            SectionCard(title = stringResource(R.string.total_balance)) {
-                val byCurrency = s.accounts.filter { it.account.includeInTotal }.groupBy { it.account.currencyCode }
-                    .toSortedMap(compareBy<String> { it != s.currency }.thenBy { it })
-                byCurrency.forEach { (cur, items) ->
-                    val sum = items.sumOf { it.balanceMinor }
-                    AmountText(sum, cur, style = MaterialTheme.typography.headlineMedium, color = signedColor(sum), sensitive = true, modifier = Modifier.testTag("total_balance_$cur"))
+            PmSectionHeader(stringResource(R.string.nav_accounts), Icons.Default.AccountBalanceWallet, inset.clickable { nav.navigate(Routes.ACCOUNTS) })
+            PmCard(inset) {
+                AccountTotals(s.accounts, s.currency)
+                s.accounts.take(6).forEach { a -> AccountRowItem(a) { nav.navigate(Routes.account(a.account.id)) } }
+                if (s.accounts.size > 6) SeeAll { nav.navigate(Routes.ACCOUNTS) }
+            }
+        }
+        item {
+            PmSectionHeader(stringResource(R.string.nav_transactions), Icons.AutoMirrored.Filled.ReceiptLong, inset.clickable { nav.navigate(Routes.TRANSACTIONS) })
+            PmCard(inset) {
+                if (s.recent.isEmpty()) Text(stringResource(R.string.empty_tx_msg), color = pm.textSecondary, modifier = Modifier.padding(12.dp))
+                s.recent.forEach { r -> TransactionRowItem(r, showDate = true) { nav.navigate(Routes.transaction(r.id)) } }
+                SeeAll { nav.navigate(Routes.TRANSACTIONS) }
+            }
+        }
+        if (s.upcoming.isNotEmpty()) item {
+            val names = s.accounts.associate { it.account.id to it.account }
+            PmSectionHeader(stringResource(R.string.upcoming), Icons.Default.EventRepeat, inset.clickable { nav.navigate(Routes.SCHEDULES) })
+            PmCard(inset) {
+                s.upcoming.take(5).forEach { u ->
+                    PmRow((u.nextDate?.let { dayLabel(it, fmt) } ?: "") + "  " + u.note.ifBlank { stringResource(R.string.scheduled_transaction) }, onClick = { nav.navigate(Routes.scheduleEdit(u.id)) }, chevron = false) {
+                        AmountText(u.amountMinor, names[u.accountId]?.currencyCode ?: s.currency, color = if (u.kind == ScheduleKind.INCOME) pm.income else if (u.kind == ScheduleKind.EXPENSE) pm.expense else pm.text)
+                    }
                 }
             }
         }
         item {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                PeriodMode.entries.forEachIndexed { i, m ->
-                    SegmentedButton(s.period.mode == m, { vm.setMode(m) }, SegmentedButtonDefaults.itemShape(i, 2)) {
-                        Text(stringResource(if (m == PeriodMode.MONTH) R.string.monthly else R.string.yearly))
-                    }
-                }
-            }
+            Spacer(Modifier.height(12.dp))
+            PmTabs(
+                PeriodMode.entries, s.period.mode, label = { m -> stringResource(if (m == PeriodMode.MONTH) R.string.monthly else R.string.yearly) },
+                onSelect = { vm.setMode(it); selectedBar = null }, modifier = inset,
+            )
             PeriodNavigator(
                 if (s.period.mode == PeriodMode.MONTH) Dates.monthLabel(s.period.month) else s.period.month.year.toString(),
                 onPrev = { vm.shift(-1); selectedBar = null }, onNext = { vm.shift(1); selectedBar = null },
             )
         }
         item {
-            SectionCard(title = stringResource(R.string.summary)) {
+            PmCard(inset) {
                 val currencies = s.totals.map { it.currencyCode }.distinct().sortedBy { it != s.currency }.ifEmpty { listOf(s.currency) }
                 currencies.forEach { cur ->
                     val inc = s.totals.filter { it.currencyCode == cur && it.type == TransactionType.INCOME }.sumOf { it.totalMinor }
                     val exp = s.totals.filter { it.currencyCode == cur && it.type == TransactionType.EXPENSE }.sumOf { it.totalMinor }
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        LabeledValue(stringResource(R.string.income), Modifier.weight(1f)) { AmountText(inc, cur, color = sem.income, modifier = Modifier.testTag("income_$cur")) }
-                        LabeledValue(stringResource(R.string.expenses), Modifier.weight(1f)) { AmountText(exp, cur, color = sem.expense, modifier = Modifier.testTag("expense_$cur")) }
-                        LabeledValue(stringResource(R.string.net), Modifier.weight(1f)) { AmountText(inc - exp, cur, color = signedColor(inc - exp)) }
+                    Row(Modifier.fillMaxWidth().padding(12.dp)) {
+                        LabeledValue(stringResource(R.string.income), Modifier.weight(1f)) { AmountText(inc, cur, color = pm.income, modifier = Modifier.testTag("income_$cur")) }
+                        LabeledValue(stringResource(R.string.expenses), Modifier.weight(1f)) { AmountText(exp, cur, color = pm.expense, modifier = Modifier.testTag("expense_$cur")) }
+                        LabeledValue(stringResource(R.string.net), Modifier.weight(1f)) { AmountText(inc - exp, cur, color = if (inc - exp < 0) pm.expense else pm.text) }
+                    }
+                    PmDivider()
+                }
+            }
+        }
+        item {
+            PmSectionHeader(stringResource(R.string.income_vs_expense), Icons.Default.BarChart, inset.clickable { nav.navigate(Routes.REPORTS) })
+            PmCard(inset) {
+                Column(Modifier.padding(12.dp)) {
+                    val groups = s.period.trendMonths.map { ym ->
+                        val key = ym.toString()
+                        BarGroup(
+                            Dates.shortMonth(ym),
+                            listOf(
+                                s.trend.filter { it.yearMonth == key && it.type == TransactionType.INCOME }.sumOf { it.totalMinor },
+                                s.trend.filter { it.yearMonth == key && it.type == TransactionType.EXPENSE }.sumOf { it.totalMinor },
+                            ),
+                        )
+                    }
+                    Legend(listOf(stringResource(R.string.income) to pm.income, stringResource(R.string.expenses) to pm.expense))
+                    Spacer(Modifier.height(8.dp))
+                    GroupedBarChart(groups, listOf(pm.income, pm.expense), s.currency, selectedBar, { selectedBar = it })
+                    selectedBar?.let { i ->
+                        val g = groups[i]
+                        Text(
+                            "${g.label}: " + stringResource(R.string.income) + " " + com.alifinance.paymaster.core.common.Money.format(g.values[0], s.currency) +
+                                " · " + stringResource(R.string.expenses) + " " + com.alifinance.paymaster.core.common.Money.format(g.values[1], s.currency),
+                            color = pm.textSecondary, fontSize = 12.sp,
+                        )
                     }
                 }
             }
         }
         item {
-            SectionCard(title = stringResource(R.string.income_vs_expense)) {
-                val groups = s.period.trendMonths.map { ym ->
-                    val key = ym.toString()
-                    BarGroup(
-                        Dates.shortMonth(ym),
-                        listOf(
-                            s.trend.filter { it.yearMonth == key && it.type == TransactionType.INCOME }.sumOf { it.totalMinor },
-                            s.trend.filter { it.yearMonth == key && it.type == TransactionType.EXPENSE }.sumOf { it.totalMinor },
-                        ),
-                    )
-                }
-                Legend(listOf(stringResource(R.string.income) to sem.income, stringResource(R.string.expenses) to sem.expense))
-                Spacer(Modifier.height(8.dp))
-                GroupedBarChart(groups, listOf(sem.income, sem.expense), s.currency, selectedBar, { selectedBar = it })
-                selectedBar?.let { i ->
-                    val g = groups[i]
-                    Text(
-                        "${g.label}: " + stringResource(R.string.income) + " " + com.alifinance.paymaster.core.common.Money.format(g.values[0], s.currency) +
-                            " · " + stringResource(R.string.expenses) + " " + com.alifinance.paymaster.core.common.Money.format(g.values[1], s.currency),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
-        }
-        item {
-            SectionCard(title = stringResource(R.string.expense_breakdown)) {
-                if (s.categories.isEmpty()) {
-                    Text(stringResource(R.string.no_expenses_period), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    val uncategorized = stringResource(R.string.uncategorized)
-                    val fallback = MaterialTheme.colorScheme.outline
-                    DonutChart(
-                        s.categories.map { Slice(it.categoryId ?: -1L, it.categoryName ?: uncategorized, it.totalMinor, colorOr(it.categoryColor, fallback)) },
-                        s.currency, selectedCategory, { selectedCategory = it }, stringResource(R.string.expenses),
-                    )
-                }
-            }
-        }
-        item {
-            SectionCard(title = stringResource(R.string.nav_accounts), onClick = { nav.navigate(Routes.ACCOUNTS) }) {
-                s.accounts.take(6).forEach { a ->
-                    Row(Modifier.fillMaxWidth().clickable { nav.navigate(Routes.account(a.account.id)) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(accountTypeIcon(a.account.type), null, tint = colorOr(a.account.color, MaterialTheme.colorScheme.primary))
-                        Text(a.account.name, Modifier.weight(1f).padding(horizontal = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        AmountText(a.balanceMinor, a.account.currencyCode, color = signedColor(a.balanceMinor), sensitive = true)
+            PmSectionHeader(stringResource(R.string.expense_breakdown), Icons.Default.PieChart, inset)
+            PmCard(inset) {
+                Column(Modifier.padding(12.dp)) {
+                    if (s.categories.isEmpty()) {
+                        Text(stringResource(R.string.no_expenses_period), color = pm.textSecondary)
+                    } else {
+                        val uncategorized = stringResource(R.string.uncategorized)
+                        DonutChart(
+                            s.categories.map { Slice(it.categoryId ?: -1L, it.categoryName ?: uncategorized, it.totalMinor, colorOr(it.categoryColor, pm.textMuted)) },
+                            s.currency, selectedCategory, { selectedCategory = it }, stringResource(R.string.expenses),
+                        )
                     }
                 }
             }
         }
-        if (s.upcoming.isNotEmpty()) item {
-            val names = s.accounts.associate { it.account.id to it.account }
-            SectionCard(title = stringResource(R.string.upcoming), onClick = { nav.navigate(Routes.SCHEDULES) }) {
-                s.upcoming.take(5).forEach { u ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        Text((u.nextDate?.format(fmt) ?: "") + "  " + u.note.ifBlank { stringResource(R.string.scheduled_transaction) }, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        AmountText(u.amountMinor, names[u.accountId]?.currencyCode ?: s.currency)
-                    }
-                }
-            }
-        }
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.recent_transactions), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                TextButton(onClick = { nav.navigate(Routes.TRANSACTIONS) }) { Text(stringResource(R.string.see_all)) }
-            }
-        }
-        if (s.recent.isEmpty()) item {
-            Text(stringResource(R.string.empty_tx_msg), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        s.recent.forEach { r -> item(key = "recent_${r.id}") { TransactionRowItem(r) { nav.navigate(Routes.txEdit(r.id)) } } }
     }
 }
 
+@Composable
+private fun SeeAll(onClick: () -> Unit) {
+    val pm = LocalPm.current
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.End) {
+        Text(stringResource(R.string.see_all).uppercase(), color = pm.accent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    }
+}

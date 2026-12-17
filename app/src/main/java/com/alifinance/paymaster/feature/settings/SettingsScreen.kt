@@ -10,9 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,16 +23,47 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import com.alifinance.paymaster.BuildConfig
 import com.alifinance.paymaster.R
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.sp
+import com.alifinance.paymaster.core.ui.CurrencySelector
+import com.alifinance.paymaster.core.ui.LocalPm
+import com.alifinance.paymaster.core.ui.PmBackground
+import com.alifinance.paymaster.core.ui.PmCaption
+import com.alifinance.paymaster.core.ui.PmCard
+import com.alifinance.paymaster.core.ui.PmDimens
+import com.alifinance.paymaster.core.ui.PmRow
+import com.alifinance.paymaster.core.ui.PmSectionHeader
+import com.alifinance.paymaster.core.ui.PmSwitchRow
 import com.alifinance.paymaster.core.common.DateFormatOption
 import com.alifinance.paymaster.core.ui.AppScaffold
-import com.alifinance.paymaster.core.ui.CurrencyChoices
 import com.alifinance.paymaster.core.ui.LoadingState
 import com.alifinance.paymaster.core.ui.Selector
 import com.alifinance.paymaster.data.AppLanguage
 import com.alifinance.paymaster.data.AppSettings
 import com.alifinance.paymaster.data.SettingsRepository
 import com.alifinance.paymaster.data.ThemeMode
-import com.alifinance.paymaster.feature.schedules.SwitchRow
 import com.alifinance.paymaster.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
@@ -56,6 +84,7 @@ class SettingsViewModel @Inject constructor(private val repo: SettingsRepository
     fun notifyBudgets(v: Boolean) = viewModelScope.launch { repo.setNotifyBudgets(v) }
     fun hideBalances(v: Boolean) = viewModelScope.launch { repo.setHideBalances(v) }
     fun secureScreen(v: Boolean) = viewModelScope.launch { repo.setSecureScreen(v) }
+    fun background(v: PmBackground) = viewModelScope.launch { repo.setBackground(v.name) }
 }
 
 @Composable
@@ -65,52 +94,78 @@ fun SettingsScreen(nav: NavController, vm: SettingsViewModel = hiltViewModel()) 
     fun askNotifications() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
+    val pm = LocalPm.current
     AppScaffold(title = stringResource(R.string.settings), onBack = { nav.popBackStack() }) { padding ->
         val st = s ?: run { LoadingState(Modifier.padding(padding)); return@AppScaffold }
-        Column(Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Header(R.string.general)
-            Selector(stringResource(R.string.default_currency), CurrencyChoices, st.defaultCurrency, { it }, vm::currency)
-            val sample = LocalDate.of(2026, 3, 25)
-            Selector(stringResource(R.string.date_format), DateFormatOption.entries, st.dateFormat,
-                { if (it == DateFormatOption.SYSTEM) stringResource(R.string.system_default) + " (" + sample.format(it.formatter()) + ")" else sample.format(it.formatter()) },
-                vm::dateFormat)
-            Selector(stringResource(R.string.theme), ThemeMode.entries, st.theme, {
-                stringResource(when (it) { ThemeMode.SYSTEM -> R.string.system_default; ThemeMode.LIGHT -> R.string.theme_light; ThemeMode.DARK -> R.string.theme_dark })
-            }, vm::theme)
-            Selector(stringResource(R.string.language), AppLanguage.entries, st.language, {
-                when (it) { AppLanguage.SYSTEM -> stringResource(R.string.system_default); AppLanguage.ENGLISH -> "English"; AppLanguage.ARABIC -> "العربية" }
-            }, vm::language)
-
-            HorizontalDivider()
-            Header(R.string.notifications)
-            SwitchRow(stringResource(R.string.notify_scheduled), stringResource(R.string.notify_scheduled_desc), st.notifyScheduled) { v ->
-                vm.notifyScheduled(v); if (v) askNotifications()
-            }
-            SwitchRow(stringResource(R.string.notify_budgets), stringResource(R.string.notify_budgets_desc), st.notifyBudgets) { v ->
-                vm.notifyBudgets(v); if (v) askNotifications()
+        val inset = Modifier.padding(horizontal = PmDimens.cardInset)
+        Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+            PmSectionHeader(stringResource(R.string.general), Icons.Default.Tune, inset)
+            PmCard(inset) {
+                CurrencySelector(stringResource(R.string.default_currency), st.defaultCurrency, vm::currency)
+                val sample = LocalDate.of(2026, 3, 25)
+                Selector(stringResource(R.string.date_format), DateFormatOption.entries, st.dateFormat,
+                    { if (it == DateFormatOption.SYSTEM) stringResource(R.string.system_default) + " (" + sample.format(it.formatter()) + ")" else sample.format(it.formatter()) },
+                    vm::dateFormat)
+                Selector(stringResource(R.string.language), AppLanguage.entries, st.language, {
+                    when (it) { AppLanguage.SYSTEM -> stringResource(R.string.system_default); AppLanguage.ENGLISH -> "English"; AppLanguage.ARABIC -> "العربية" }
+                }, vm::language)
             }
 
-            HorizontalDivider()
-            Header(R.string.privacy)
-            SwitchRow(stringResource(R.string.hide_balances), stringResource(R.string.hide_balances_desc), st.hideBalances, vm::hideBalances)
-            SwitchRow(stringResource(R.string.secure_screen), stringResource(R.string.secure_screen_desc), st.secureScreen, vm::secureScreen)
-            Text(stringResource(R.string.privacy_statement), style = MaterialTheme.typography.bodySmall)
+            PmSectionHeader(stringResource(R.string.appearance), Icons.Default.Palette, inset)
+            PmCard(inset) {
+                Selector(stringResource(R.string.theme), ThemeMode.entries, st.theme, {
+                    stringResource(when (it) { ThemeMode.SYSTEM -> R.string.system_default; ThemeMode.LIGHT -> R.string.theme_light; ThemeMode.DARK -> R.string.theme_dark })
+                }, vm::theme)
+                PmCaption(stringResource(R.string.background))
+                val current = PmBackground.of(st.background)
+                LazyRow(contentPadding = PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(PmBackground.entries) { b ->
+                        Box(
+                            Modifier.size(width = 48.dp, height = 72.dp).clip(RoundedCornerShape(4.dp)).background(b.swatch())
+                                .then(if (b == current) Modifier.border(3.dp, pm.accent, RoundedCornerShape(4.dp)) else Modifier)
+                                .clickable { vm.background(b) }.testTag("background_${b.name}"),
+                            contentAlignment = Alignment.Center,
+                        ) { if (b == current) Icon(Icons.Default.Check, null, tint = Color.White) }
+                    }
+                }
+            }
 
-            HorizontalDivider()
-            Header(R.string.data)
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.backup_restore)) },
-                supportingContent = { Text(stringResource(R.string.backup_restore_desc)) },
-                modifier = Modifier.clickable { nav.navigate(Routes.BACKUP) },
+            PmSectionHeader(stringResource(R.string.notifications), Icons.Default.Notifications, inset)
+            PmCard(inset) {
+                PmSwitchRow(stringResource(R.string.notify_scheduled), stringResource(R.string.notify_scheduled_desc), st.notifyScheduled) { v ->
+                    vm.notifyScheduled(v); if (v) askNotifications()
+                }
+                PmSwitchRow(stringResource(R.string.notify_budgets), stringResource(R.string.notify_budgets_desc), st.notifyBudgets) { v ->
+                    vm.notifyBudgets(v); if (v) askNotifications()
+                }
+            }
+
+            PmSectionHeader(stringResource(R.string.privacy), Icons.Default.Lock, inset)
+            PmCard(inset) {
+                PmSwitchRow(stringResource(R.string.hide_balances), stringResource(R.string.hide_balances_desc), st.hideBalances, vm::hideBalances)
+                PmSwitchRow(stringResource(R.string.secure_screen), stringResource(R.string.secure_screen_desc), st.secureScreen, vm::secureScreen)
+                Text(stringResource(R.string.privacy_statement), color = pm.textSecondary, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+            }
+
+            PmSectionHeader(stringResource(R.string.data), Icons.Default.Storage, inset)
+            PmCard(inset) {
+                PmRow(stringResource(R.string.backup_restore), onClick = { nav.navigate(Routes.BACKUP) })
+                PmRow(stringResource(R.string.categories), onClick = { nav.navigate(Routes.CATEGORIES) })
+            }
+
+            // This app's own feature model: everything is available, with nothing to buy or unlock.
+            PmSectionHeader(stringResource(R.string.features_title), Icons.Default.Verified, inset)
+            PmCard(inset.testTag("features_card")) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(stringResource(R.string.features_all_included), color = pm.text, fontSize = 15.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Text(stringResource(R.string.features_list), color = pm.textSecondary, fontSize = 13.sp)
+                }
+            }
+            Text(
+                stringResource(R.string.version_label, BuildConfig.VERSION_NAME), color = pm.onBackgroundMuted, fontSize = 12.sp,
+                modifier = Modifier.padding(16.dp),
             )
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.categories)) },
-                modifier = Modifier.clickable { nav.navigate(Routes.CATEGORIES) },
-            )
-            Text(stringResource(R.string.version_label, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
-
-@Composable
-private fun Header(res: Int) = Text(stringResource(res), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)

@@ -56,6 +56,32 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import com.alifinance.paymaster.R
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import com.alifinance.paymaster.feature.transactions.segmentShape
+import androidx.compose.foundation.layout.Box
+import com.alifinance.paymaster.core.ui.LocalPm
+import com.alifinance.paymaster.core.ui.PmButton
+import com.alifinance.paymaster.core.ui.PmCaption
+import com.alifinance.paymaster.core.ui.PmCard
+import com.alifinance.paymaster.core.ui.PmDimens
+import com.alifinance.paymaster.core.ui.PmDivider
+import com.alifinance.paymaster.core.ui.PmFab
+import com.alifinance.paymaster.core.ui.PmFormColumn
+import com.alifinance.paymaster.core.ui.PmFormError
+import com.alifinance.paymaster.core.ui.PmIconBadge
+import com.alifinance.paymaster.core.ui.PmRow
+import com.alifinance.paymaster.core.ui.PmSaveButton
+import com.alifinance.paymaster.core.ui.PmSectionHeader
+import com.alifinance.paymaster.core.ui.PmSwitchRow
+import com.alifinance.paymaster.core.ui.PmTabs
+import com.alifinance.paymaster.core.ui.PmTextField
 import com.alifinance.paymaster.core.common.Money
 import com.alifinance.paymaster.core.database.entity.CategoryKind
 import com.alifinance.paymaster.core.database.entity.Frequency
@@ -136,10 +162,10 @@ fun SchedulesScreen(nav: NavController, vm: SchedulesViewModel = hiltViewModel()
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(context.getString(it)) } }
     val sem = LocalSemantic.current
     AppScaffold(
-        title = stringResource(R.string.scheduled),
+        title = stringResource(R.string.nav_scheduled),
         onBack = { nav.popBackStack() },
         snackbar = snackbar,
-        floatingActionButton = { FloatingActionButton(onClick = { nav.navigate(Routes.scheduleEdit()) }) { Icon(Icons.Default.Add, stringResource(R.string.add)) } },
+        floatingActionButton = { PmFab(onClick = { nav.navigate(Routes.scheduleEdit()) }) { Icon(Icons.Default.Add, stringResource(R.string.add)) } },
     ) { padding ->
         val l = list
         when {
@@ -154,31 +180,38 @@ fun SchedulesScreen(nav: NavController, vm: SchedulesViewModel = hiltViewModel()
                         s.paused -> stringResource(R.string.paused)
                         else -> stringResource(R.string.next_on, s.nextDate.format(fmt))
                     }
-                    ListItem(
-                        modifier = Modifier.clickable { nav.navigate(Routes.scheduleEdit(s.id)) },
-                        headlineContent = { Text(s.note.ifBlank { stringResource(kindRes(s.kind)) }) },
-                        supportingContent = { Text(recurrenceText(s.frequency, s.interval) + " · " + accName + "\n" + status) },
-                        trailingContent = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                AmountText(
-                                    s.amountMinor, cur,
-                                    color = when (s.kind) { ScheduleKind.INCOME -> sem.income; ScheduleKind.EXPENSE -> sem.expense; else -> MaterialTheme.colorScheme.onSurface },
-                                )
-                                IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options)) }
-                                DropdownMenu(menu, { menu = false }) {
-                                    if (s.nextDate != null) {
-                                        DropdownMenuItem({ Text(stringResource(R.string.post_now)) }, { menu = false; vm.postNow(s.id) })
-                                        DropdownMenuItem({ Text(stringResource(R.string.skip_next)) }, { menu = false; vm.skip(s.id) })
-                                        DropdownMenuItem(
-                                            { Text(stringResource(if (s.paused) R.string.resume else R.string.pause)) },
-                                            { menu = false; vm.setPaused(s.id, !s.paused) },
-                                        )
-                                    }
-                                    DropdownMenuItem({ Text(stringResource(R.string.edit)) }, { menu = false; nav.navigate(Routes.scheduleEdit(s.id)) })
-                                }
+                    val pm = LocalPm.current
+                    val idx = l.indexOf(s)
+                    Column(
+                        Modifier.padding(horizontal = PmDimens.cardInset).padding(top = if (idx == 0) 4.dp else 0.dp)
+                            .clip(segmentShape(idx == 0, idx == l.lastIndex)).background(pm.card)
+                            .clickable { nav.navigate(Routes.scheduleEdit(s.id)) }.testTag("schedule_${s.id}"),
+                    ) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val color = when (s.kind) { ScheduleKind.INCOME -> pm.income; ScheduleKind.EXPENSE -> pm.expense; else -> pm.textSecondary }
+                            PmIconBadge(if (s.paused || s.nextDate == null) pm.textMuted else color, icon = if (s.kind == ScheduleKind.TRANSFER) Icons.Default.SwapHoriz else Icons.Default.EventRepeat, size = 36)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(s.note.ifBlank { stringResource(kindRes(s.kind)) }, color = pm.text, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(recurrenceText(s.frequency, s.interval) + " · " + accName, color = pm.textSecondary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(status, color = if (s.paused) pm.edit else pm.textMuted, fontSize = 12.sp)
                             }
-                        },
-                    )
+                            AmountText(s.amountMinor, cur, color = if (s.kind == ScheduleKind.TRANSFER) pm.text else color)
+                            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options), tint = pm.textSecondary) }
+                            DropdownMenu(menu, { menu = false }, containerColor = pm.card) {
+                                if (s.nextDate != null) {
+                                    DropdownMenuItem({ Text(stringResource(R.string.post_now)) }, { menu = false; vm.postNow(s.id) })
+                                    DropdownMenuItem({ Text(stringResource(R.string.skip_next)) }, { menu = false; vm.skip(s.id) })
+                                    DropdownMenuItem(
+                                        { Text(stringResource(if (s.paused) R.string.resume else R.string.pause)) },
+                                        { menu = false; vm.setPaused(s.id, !s.paused) },
+                                    )
+                                }
+                                DropdownMenuItem({ Text(stringResource(R.string.edit)) }, { menu = false; nav.navigate(Routes.scheduleEdit(s.id)) })
+                            }
+                        }
+                        PmDivider()
+                    }
                 }
             }
         }
@@ -286,12 +319,11 @@ fun ScheduleEditScreen(nav: NavController, vm: ScheduleEditViewModel = hiltViewM
         actions = { if (!vm.isNew) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) } },
     ) { padding ->
         if (!vm.loaded) { LoadingState(Modifier.padding(padding)); return@AppScaffold }
-        Column(Modifier.padding(padding).padding(16.dp).imePadding().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                ScheduleKind.entries.forEachIndexed { i, k ->
-                    SegmentedButton(vm.kind == k, { vm.kind = k; vm.categoryId = null; vm.subcategoryId = null }, SegmentedButtonDefaults.itemShape(i, 3)) { Text(stringResource(kindRes(k))) }
-                }
-            }
+        PmFormColumn(padding) {
+            PmTabs(
+                ScheduleKind.entries, vm.kind, label = { stringResource(kindRes(it)) },
+                onSelect = { k -> vm.kind = k; vm.categoryId = null; vm.subcategoryId = null }, tag = { "kind_${it.name}" },
+            )
             MoneyField(vm.amount, { vm.amount = it }, stringResource(R.string.amount), vm.currencyOf(vm.accountId))
             Selector(stringResource(if (vm.kind == ScheduleKind.TRANSFER) R.string.from_account else R.string.account), lookups.accounts,
                 lookups.accounts.firstOrNull { it.id == vm.accountId }, { "${it.name} (${it.currencyCode})" }, { vm.accountId = it.id })
@@ -310,32 +342,24 @@ fun ScheduleEditScreen(nav: NavController, vm: ScheduleEditViewModel = hiltViewM
                 if (lookups.projects.isNotEmpty()) Selector(stringResource(R.string.project), lookups.projects, lookups.projects.firstOrNull { it.id == vm.projectId }, { it.name },
                     { vm.projectId = it.id }, noneLabel = stringResource(R.string.none), onNone = { vm.projectId = null })
             }
-            OutlinedTextField(vm.note, { vm.note = it }, label = { Text(stringResource(R.string.note)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            PmTextField(vm.note, { vm.note = it }, label = { Text(stringResource(R.string.note)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Selector(stringResource(R.string.frequency), Frequency.entries, vm.frequency, { stringResource(frequencyRes(it)) }, { vm.frequency = it })
-            OutlinedTextField(vm.interval, { v -> vm.interval = v.filter(Char::isDigit).take(3) }, label = { Text(stringResource(R.string.repeat_every)) },
+            PmTextField(vm.interval, { v -> vm.interval = v.filter(Char::isDigit).take(3) }, label = { Text(stringResource(R.string.repeat_every)) },
                 singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
             DateField(stringResource(R.string.start_date), vm.startDate, { it?.let { d -> vm.startDate = d } })
             DateField(stringResource(R.string.end_date), vm.endDate, { vm.endDate = it }, clearable = true)
-            OutlinedTextField(vm.maxOccurrences, { v -> vm.maxOccurrences = v.filter(Char::isDigit).take(4) }, label = { Text(stringResource(R.string.max_occurrences)) },
+            PmTextField(vm.maxOccurrences, { v -> vm.maxOccurrences = v.filter(Char::isDigit).take(4) }, label = { Text(stringResource(R.string.max_occurrences)) },
                 singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
             SwitchRow(stringResource(R.string.auto_post), stringResource(R.string.auto_post_hint), vm.autoPost) { vm.autoPost = it }
             SwitchRow(stringResource(R.string.notify), null, vm.notify) { vm.notify = it }
             SwitchRow(stringResource(R.string.paused), null, vm.paused) { vm.paused = it }
-            if (!vm.isNew) Text(stringResource(R.string.schedule_edit_hint), style = MaterialTheme.typography.bodySmall)
-            vm.error?.let { Text(stringResource(it.messageRes()), color = MaterialTheme.colorScheme.error) }
-            Button(onClick = { vm.save() }, modifier = Modifier.fillMaxWidth().testTag("save")) { Text(stringResource(R.string.save)) }
+            if (!vm.isNew) PmCaption(stringResource(R.string.schedule_edit_hint))
+            vm.error?.let { Box(Modifier.padding(12.dp)) { PmFormError(it) } }
+            PmSaveButton(onClick = { vm.save() })
         }
     }
     if (confirmDelete) ConfirmDialog(stringResource(R.string.delete_schedule_title), stringResource(R.string.delete_schedule_msg), onConfirm = { vm.delete() }, onDismiss = { confirmDelete = false })
 }
 
 @Composable
-fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title)
-            subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-        Switch(checked, onChange)
-    }
-}
+fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) = PmSwitchRow(title, subtitle, checked, onChange)

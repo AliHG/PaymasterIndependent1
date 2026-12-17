@@ -1,6 +1,33 @@
 package com.alifinance.paymaster.feature.accounts
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import com.alifinance.paymaster.core.ui.CurrencySelector
+import com.alifinance.paymaster.core.ui.LocalPm
+import com.alifinance.paymaster.core.ui.PmButton
+import com.alifinance.paymaster.core.ui.PmCaption
+import com.alifinance.paymaster.core.ui.PmCard
+import com.alifinance.paymaster.core.ui.PmDimens
+import com.alifinance.paymaster.core.ui.PmDivider
+import com.alifinance.paymaster.core.ui.PmFab
+import com.alifinance.paymaster.core.ui.PmFormColumn
+import com.alifinance.paymaster.core.ui.PmFormError
+import com.alifinance.paymaster.core.ui.PmIconBadge
+import com.alifinance.paymaster.core.ui.PmRow
+import com.alifinance.paymaster.core.ui.PmSaveButton
+import com.alifinance.paymaster.core.ui.PmSectionHeader
+import com.alifinance.paymaster.core.ui.PmSwitchRow
+import com.alifinance.paymaster.core.ui.PmTextField
+import com.alifinance.paymaster.feature.transactions.segmentShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -38,6 +65,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -119,13 +147,57 @@ class AccountsViewModel @Inject constructor(repo: AccountRepository) : ViewModel
     val accounts: StateFlow<List<AccountWithBalance>?> = repo.observeAccounts().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 }
 
+/** Paymaster's account row: coloured type badge, 18sp name, balance at the end and a small type line. */
+@Composable
+fun AccountRowItem(a: AccountWithBalance, onClick: () -> Unit) {
+    val pm = LocalPm.current
+    Column(Modifier.fillMaxWidth().background(pm.card).clickable(onClick = onClick).testTag("account_${a.account.name}")) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            PmIconBadge(colorOr(a.account.color, pm.accent), icon = accountTypeIcon(a.account.type), size = 36)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(a.account.name, color = if (a.account.archived) pm.textMuted else pm.text, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    accountTypeLabel(a.account) + if (a.account.archived) " · " + stringResource(R.string.archived) else "",
+                    color = pm.textMuted, fontSize = 12.sp, maxLines = 1,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                AmountText(a.balanceMinor, a.account.currencyCode, color = if (a.balanceMinor < 0) pm.expense else pm.text, sensitive = true, style = TextStyle(fontSize = 17.sp))
+                a.account.creditLimitMinor?.let { limit ->
+                    AmountText(limit + a.balanceMinor, a.account.currencyCode, color = pm.textMuted, style = TextStyle(fontSize = 12.sp), sensitive = true)
+                }
+            }
+        }
+        PmDivider()
+    }
+}
+
+/** Header row with the total per currency, used above account lists. */
+@Composable
+fun AccountTotals(list: List<AccountWithBalance>, preferred: String? = null) {
+    val pm = LocalPm.current
+    val totals = list.filter { it.account.includeInTotal && !it.account.archived }.groupBy { it.account.currencyCode }
+        .toSortedMap(compareBy<String> { it != preferred }.thenBy { it })
+    Row(Modifier.fillMaxWidth().background(pm.listItem).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.total_balance), color = pm.textSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Column(horizontalAlignment = Alignment.End) {
+            totals.forEach { (cur, items) ->
+                val sum = items.sumOf { it.balanceMinor }
+                AmountText(sum, cur, color = if (sum < 0) pm.expense else pm.text, sensitive = true, style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Medium), modifier = Modifier.testTag("total_balance_$cur"))
+            }
+        }
+    }
+}
+
 @Composable
 fun AccountsScreen(nav: NavController, vm: AccountsViewModel = hiltViewModel()) {
     val accounts by vm.accounts.collectAsStateWithLifecycle()
     AppScaffold(
         title = stringResource(R.string.nav_accounts),
         floatingActionButton = {
-            FloatingActionButton(onClick = { nav.navigate(Routes.accountEdit()) }, modifier = Modifier.testTag("add_account")) {
+            PmFab(onClick = { nav.navigate(Routes.accountEdit()) }, modifier = Modifier.testTag("add_account")) {
                 Icon(Icons.Default.Add, stringResource(R.string.add_account))
             }
         },
@@ -134,30 +206,13 @@ fun AccountsScreen(nav: NavController, vm: AccountsViewModel = hiltViewModel()) 
         when {
             list == null -> LoadingState(Modifier.padding(padding))
             list.isEmpty() -> EmptyState(Icons.Default.AccountBalanceWallet, R.string.empty_accounts_title, R.string.empty_accounts_msg, Modifier.padding(padding)) {
-                Button(onClick = { nav.navigate(Routes.accountEdit()) }) { Text(stringResource(R.string.add_account)) }
+                PmButton(onClick = { nav.navigate(Routes.accountEdit()) }) { Text(stringResource(R.string.add_account).uppercase()) }
             }
-            else -> LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
-                item {
-                    val totals = list.filter { it.account.includeInTotal && !it.account.archived }.groupBy { it.account.currencyCode }
-                    SectionCard(Modifier.padding(16.dp), title = stringResource(R.string.total_balance)) {
-                        totals.forEach { (cur, items) ->
-                            val sum = items.sumOf { it.balanceMinor }
-                            AmountText(sum, cur, style = MaterialTheme.typography.headlineSmall, color = signedColor(sum), sensitive = true)
-                        }
-                    }
-                }
-                items(list, key = { it.account.id }) { a ->
-                    run {
-                        ListItem(
-                            modifier = Modifier.testTag("account_${a.account.name}")
-                                .clickable { nav.navigate(Routes.account(a.account.id)) },
-                            leadingContent = { Icon(accountTypeIcon(a.account.type), null, tint = colorOr(a.account.color, MaterialTheme.colorScheme.primary)) },
-                            headlineContent = { Text(a.account.name) },
-                            supportingContent = {
-                                Text(accountTypeLabel(a.account) + if (a.account.archived) " · " + stringResource(R.string.archived) else "")
-                            },
-                            trailingContent = { AmountText(a.balanceMinor, a.account.currencyCode, color = signedColor(a.balanceMinor), sensitive = true) },
-                        )
+            else -> LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(start = PmDimens.cardInset, end = PmDimens.cardInset, top = 4.dp, bottom = 96.dp)) {
+                item { Box(Modifier.clip(segmentShape(true, false))) { AccountTotals(list) } }
+                list.forEachIndexed { i, a ->
+                    item(key = a.account.id) {
+                        Box(Modifier.clip(segmentShape(false, i == list.lastIndex))) { AccountRowItem(a) { nav.navigate(Routes.account(a.account.id)) } }
                     }
                 }
             }
@@ -184,7 +239,7 @@ class AccountEditViewModel @Inject constructor(
     var currency by mutableStateOf("EGP")
     var opening by mutableStateOf("")
     var creditLimit by mutableStateOf("")
-    var color by mutableStateOf(PaletteColors.first())
+    var color by mutableIntStateOf(PaletteColors.first())
     var includeInTotal by mutableStateOf(true)
     var archived by mutableStateOf(false)
     var projectId by mutableStateOf<Long?>(null)
@@ -255,20 +310,17 @@ fun AccountEditScreen(nav: NavController, vm: AccountEditViewModel = hiltViewMod
         actions = { if (!vm.isNew) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) } },
     ) { padding ->
         if (!vm.loaded) { LoadingState(Modifier.padding(padding)); return@AppScaffold }
-        Column(
-            Modifier.padding(padding).padding(16.dp).imePadding().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            OutlinedTextField(vm.name, { vm.name = it }, label = { Text(stringResource(R.string.name)) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("account_name"))
+        PmFormColumn(padding) {
+            PmTextField(vm.name, { vm.name = it }, label = { Text(stringResource(R.string.name)) }, singleLine = true, modifier = Modifier.testTag("account_name"))
             Selector(stringResource(R.string.account_type), AccountType.entries, vm.type, { stringResource(accountTypeRes(it)) }, { vm.type = it })
             if (vm.type == AccountType.CUSTOM) {
-                OutlinedTextField(vm.customType, { vm.customType = it }, label = { Text(stringResource(R.string.custom_type_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                PmTextField(vm.customType, { vm.customType = it }, label = { Text(stringResource(R.string.custom_type_label)) }, singleLine = true)
             }
-            Selector(stringResource(R.string.currency), CurrencyChoices, vm.currency, { it }, { vm.currency = it })
+            CurrencySelector(stringResource(R.string.currency), vm.currency, { vm.currency = it })
             MoneyField(vm.opening, { vm.opening = it }, stringResource(R.string.opening_balance), vm.currency, Modifier.testTag("opening_balance"), allowNegative = true)
             if (vm.type == AccountType.CREDIT) {
                 MoneyField(vm.creditLimit, { vm.creditLimit = it }, stringResource(R.string.credit_limit), vm.currency)
-                Text(stringResource(R.string.credit_hint), style = MaterialTheme.typography.bodySmall)
+                PmCaption(stringResource(R.string.credit_hint))
             }
             if (projects.isNotEmpty()) {
                 Selector(
@@ -276,18 +328,13 @@ fun AccountEditScreen(nav: NavController, vm: AccountEditViewModel = hiltViewMod
                     { vm.projectId = it.id }, noneLabel = stringResource(R.string.none), onNone = { vm.projectId = null },
                 )
             }
-            Text(stringResource(R.string.color), style = MaterialTheme.typography.labelLarge)
+            PmCaption(stringResource(R.string.color))
             ColorPicker(vm.color) { vm.color = it }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.include_in_total), Modifier.weight(1f))
-                Switch(vm.includeInTotal, { vm.includeInTotal = it })
-            }
-            if (!vm.isNew) Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.archive_account), Modifier.weight(1f))
-                Switch(vm.archived, { vm.archived = it })
-            }
-            vm.error?.let { Text(stringResource(it.messageRes()), color = MaterialTheme.colorScheme.error) }
-            Button(onClick = { vm.save() }, modifier = Modifier.fillMaxWidth().testTag("save")) { Text(stringResource(R.string.save)) }
+            PmDivider()
+            PmSwitchRow(stringResource(R.string.include_in_total), null, vm.includeInTotal) { vm.includeInTotal = it }
+            if (!vm.isNew) PmSwitchRow(stringResource(R.string.archive_account), null, vm.archived) { vm.archived = it }
+            vm.error?.let { Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) { PmFormError(it) } }
+            PmSaveButton(onClick = { vm.save() })
         }
     }
     if (confirmDelete) {
@@ -332,31 +379,40 @@ fun AccountDetailScreen(nav: NavController, vm: AccountDetailViewModel = hiltVie
         onBack = { nav.popBackStack() },
         actions = { IconButton(onClick = { nav.navigate(Routes.accountEdit(vm.id)) }) { Icon(Icons.Default.Edit, stringResource(R.string.edit)) } },
         floatingActionButton = {
-            FloatingActionButton(onClick = { nav.navigate(Routes.txEdit(accountId = vm.id)) }) { Icon(Icons.Default.Add, stringResource(R.string.add_transaction)) }
+            PmFab(onClick = { nav.navigate(Routes.txEdit(accountId = vm.id)) }) { Icon(Icons.Default.Add, stringResource(R.string.add_transaction)) }
         },
     ) { padding ->
         if (a == null || rows == null) { LoadingState(Modifier.padding(padding)); return@AppScaffold }
-        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
+        val pm = LocalPm.current
+        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
             item {
-                SectionCard(Modifier.padding(16.dp)) {
-                    Text(accountTypeLabel(a.account), style = MaterialTheme.typography.labelLarge)
-                    AmountText(a.balanceMinor, a.account.currencyCode, style = MaterialTheme.typography.headlineMedium, color = signedColor(a.balanceMinor), sensitive = true)
-                    Text(stringResource(R.string.opening_balance) + ": " + Money.format(a.account.openingBalanceMinor, a.account.currencyCode), style = MaterialTheme.typography.bodySmall)
+                PmCard(Modifier.padding(horizontal = PmDimens.cardInset, vertical = 4.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PmIconBadge(colorOr(a.account.color, pm.accent), icon = accountTypeIcon(a.account.type), size = 46)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(accountTypeLabel(a.account), color = pm.textSecondary, fontSize = 13.sp)
+                            AmountText(a.balanceMinor, a.account.currencyCode, style = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Light), color = if (a.balanceMinor < 0) pm.expense else pm.text, sensitive = true)
+                        }
+                    }
+                    PmDivider()
+                    PmRow(stringResource(R.string.opening_balance)) { Text(Money.format(a.account.openingBalanceMinor, a.account.currencyCode)) }
                     a.account.creditLimitMinor?.let { limit ->
-                        val available = limit + a.balanceMinor
-                        Text(stringResource(R.string.available_credit) + ": " + Money.format(available, a.account.currencyCode), style = MaterialTheme.typography.bodySmall)
+                        PmRow(stringResource(R.string.available_credit)) { Text(Money.format(limit + a.balanceMinor, a.account.currencyCode)) }
                     }
                     if (vm.history.size > 1) {
-                        Spacer(Modifier.height(12.dp))
-                        Text(stringResource(R.string.balance_history), style = MaterialTheme.typography.titleSmall)
+                        PmCaption(stringResource(R.string.balance_history))
                         val mf = DateTimeFormatter.ofPattern("MMM yy")
-                        LineChart(vm.history.map { it.second }, vm.history.map { it.first.format(mf) }, a.account.currencyCode, MaterialTheme.colorScheme.primary)
+                        Box(Modifier.padding(12.dp)) {
+                            LineChart(vm.history.map { it.second }, vm.history.map { it.first.format(mf) }, a.account.currencyCode, pm.accent)
+                        }
                     }
                 }
             }
+            item { PmSectionHeader(stringResource(R.string.nav_transactions), Icons.AutoMirrored.Filled.ReceiptLong, Modifier.padding(horizontal = PmDimens.cardInset)) }
             if (rows!!.isEmpty()) {
                 item { EmptyState(Icons.Default.AccountBalanceWallet, R.string.empty_tx_title, R.string.empty_account_tx_msg) }
-            } else transactionList(rows!!, fmt) { nav.navigate(Routes.txEdit(it.id)) }
+            } else transactionList(rows!!, fmt) { nav.navigate(Routes.transaction(it.id)) }
         }
     }
 }
