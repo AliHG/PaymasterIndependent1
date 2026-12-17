@@ -1,17 +1,13 @@
 package com.alifinance.paymaster.core.ui
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import com.alifinance.paymaster.data.AppSettings
 import com.alifinance.paymaster.data.ThemeMode
 
@@ -20,28 +16,46 @@ val IncomeColorDark = Color(0xFF81C784)
 val ExpenseColor = Color(0xFFC62828)
 val ExpenseColorDark = Color(0xFFEF9A9A)
 
+// Paymaster-inspired palette: deep violet chrome, pale blue-grey surfaces and teal accents.
+// Keep the palette deterministic across devices; Android dynamic colors would change the brand.
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF0B6E5F),
+    primary = Color(0xFF4B2C78),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFA2F2DF),
-    onPrimaryContainer = Color(0xFF00201B),
-    secondary = Color(0xFF4A635D),
-    secondaryContainer = Color(0xFFCCE8E0),
-    tertiary = Color(0xFF436278),
-    tertiaryContainer = Color(0xFFC8E6FF),
-    background = Color(0xFFF7FAF8),
-    surface = Color(0xFFF7FAF8),
+    primaryContainer = Color(0xFFE9DDF8),
+    onPrimaryContainer = Color(0xFF271044),
+    secondary = Color(0xFF559C8B),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFD7EEE8),
+    onSecondaryContainer = Color(0xFF123D34),
+    tertiary = Color(0xFF31566A),
+    tertiaryContainer = Color(0xFFD7EAF2),
+    background = Color(0xFFF1F4F6),
+    onBackground = Color(0xFF263D4B),
+    surface = Color(0xFFF8FAFB),
+    onSurface = Color(0xFF263D4B),
+    surfaceVariant = Color(0xFFE7EDF0),
+    onSurfaceVariant = Color(0xFF536873),
+    outline = Color(0xFFCAD5DA),
+    outlineVariant = Color(0xFFDCE4E8),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF86D6C3),
-    onPrimary = Color(0xFF00382F),
-    primaryContainer = Color(0xFF005045),
-    onPrimaryContainer = Color(0xFFA2F2DF),
-    secondary = Color(0xFFB1CCC4),
-    secondaryContainer = Color(0xFF334B45),
-    tertiary = Color(0xFFABCAE4),
-    tertiaryContainer = Color(0xFF2B4A5F),
+    primary = Color(0xFFD3B7F4),
+    onPrimary = Color(0xFF35165D),
+    primaryContainer = Color(0xFF4B2C78),
+    onPrimaryContainer = Color(0xFFE9DDF8),
+    secondary = Color(0xFF9DD7C9),
+    onSecondary = Color(0xFF123D34),
+    secondaryContainer = Color(0xFF28594E),
+    onSecondaryContainer = Color(0xFFD7EEE8),
+    tertiary = Color(0xFFA8D0E2),
+    tertiaryContainer = Color(0xFF31566A),
+    background = Color(0xFF17131D),
+    surface = Color(0xFF211C28),
+    surfaceVariant = Color(0xFF342E3B),
+    onSurface = Color(0xFFF0EAF5),
+    onSurfaceVariant = Color(0xFFC9BDCF),
+    outline = Color(0xFF655B6D),
 )
 
 val LocalAppSettings = staticCompositionLocalOf { AppSettings() }
@@ -57,12 +71,7 @@ fun PaymasterTheme(settings: AppSettings, content: @Composable () -> Unit) {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    val context = LocalContext.current
-    val scheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> DarkColors
-        else -> LightColors
-    }
+    val scheme = if (dark) DarkColors else LightColors
     CompositionLocalProvider(
         LocalAppSettings provides settings,
         LocalSemantic provides if (dark) Semantic(IncomeColorDark, ExpenseColorDark) else Semantic(IncomeColor, ExpenseColor),

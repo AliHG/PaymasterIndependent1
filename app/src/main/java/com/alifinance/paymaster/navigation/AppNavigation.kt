@@ -10,6 +10,9 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -99,7 +102,10 @@ fun AppNavigation(startRoute: String? = null, nav: NavHostController = rememberN
     Scaffold(
         bottomBar = {
             if (showBar) {
-                NavigationBar {
+                NavigationBar(
+                    containerColor = Color(0xFF39215F),
+                    contentColor = Color.White,
+                ) {
                     topLevel.forEach { item ->
                         NavigationBarItem(
                             selected = current == item.route,
@@ -112,6 +118,13 @@ fun AppNavigation(startRoute: String? = null, nav: NavHostController = rememberN
                             },
                             icon = { Icon(item.icon, null) },
                             label = { Text(stringResource(item.label), maxLines = 1) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Color(0xFF39215F),
+                                selectedTextColor = Color.White,
+                                indicatorColor = Color(0xFFD7EEE8),
+                                unselectedIconColor = Color(0xFFD8CBE8),
+                                unselectedTextColor = Color(0xFFD8CBE8),
+                            ),
                             modifier = Modifier.testTag("nav_${item.route}"),
                         )
                     }
