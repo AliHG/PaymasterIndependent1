@@ -1,0 +1,31 @@
+# Known limitations
+
+Things that are deliberately out of scope, incomplete, or not yet verified.
+
+## Not verified on a device
+
+The app was built and tested on a Linux machine without hardware virtualization, so it has not been launched on a phone or emulator. All logic, database work, backup/restore and three UI journeys are tested under Robolectric, and the debug and release APKs build cleanly. Before relying on it, install the APK and walk through: add accounts, add a few transactions, make a backup to Drive, restore it, switch to Arabic, and leave a scheduled transaction due overnight to see the notification.
+
+## Features
+
+- No import of Paymaster 9.5 data. The JADX export needed to understand its format was not provided. See REFERENCE_ANALYSIS.md.
+- No exchange rates. The app is offline, so totals are shown per currency and never converted. Cross-currency transfers ask for both amounts.
+- Budgets, project totals and report charts count only transactions in their own currency. A EUR expense does not count toward an EGP budget.
+- No CSV import. CSV export works for all transactions and for any report range.
+- Attachments accept images and PDFs up to 20 MB each and open in whatever viewer the device has. There is no in-app preview.
+- Budgets do not roll unspent amounts into the next period.
+- Backups are not encrypted. They are only as private as the place the user saves them.
+- Scheduled transactions are checked at app start and about every six hours by WorkManager. Android may delay background work under battery saver, so an occurrence can post a few hours late. It is never skipped, because missed dates are caught up on the next run.
+- The app's own launcher icon and notification icon are simple vector placeholders built for this project.
+
+## Technical
+
+- Single Gradle module with packages for core, data, domain and features. The suggested multi-module layout would add build configuration without real benefit at this size; splitting later is mechanical because features only depend on core and data packages.
+- Room schema version 1 is the first schema, so `MIGRATIONS` is empty. The test harness for future migrations is in place.
+- Room schema JSON is added to debug-build assets so `MigrationTestHelper` can read it under Robolectric. It never ships in release builds.
+- The debug APK is about 19 MB because the full Material icon set is unshrunk in debug. The minified release APK is about 2.5 MB.
+- Robolectric drops the first injected tap on the Material 3 segmented button in one UI test, so that test calls the button's click action directly.
+
+## GitHub
+
+The repository could not be created from the build environment because it had no valid GitHub credentials. The project includes the workflows; see README for pushing it.

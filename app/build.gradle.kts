@@ -29,6 +29,8 @@ android {
         versionName = "2.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
+        // Ship only the languages the app is translated into.
+        resourceConfigurations += listOf("en", "ar")
     }
 
     val storePath = signingValue("storeFile", "PM_KEYSTORE_PATH")
