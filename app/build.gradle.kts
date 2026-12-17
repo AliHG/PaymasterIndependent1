@@ -80,7 +80,10 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             isReturnDefaultValues = true
-            all { it.maxHeapSize = "2g" }
+            all {
+                it.maxHeapSize = "2g"
+                it.systemProperty("pm.screenshots", providers.gradleProperty("screenshots").getOrElse(""))
+            }
         }
     }
 

@@ -8,12 +8,16 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onChild
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.assertTextContains
+import com.alifinance.paymaster.core.database.entity.AppSettingEntity
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.room.Room
 import com.alifinance.paymaster.MainActivity
 import com.alifinance.paymaster.core.common.Money
@@ -66,7 +70,10 @@ class CriticalJourneysTest {
 
     @Before fun setUp() {
         hilt.inject()
-        runBlocking { db.settingsDao().put(com.alifinance.paymaster.core.database.entity.AppSettingEntity("default_currency", "EGP")) }
+        runBlocking {
+            db.settingsDao().put(AppSettingEntity("default_currency", "EGP"))
+            db.settingsDao().put(AppSettingEntity("onboarded", "true"))
+        }
     }
 
     /** Waits for the node and for navigation transitions to finish. */
@@ -85,6 +92,29 @@ class CriticalJourneysTest {
         compose.onNodeWithTag("save").performScrollTo().performClick()
     }
 
+    /** Types an amount on the editor's calculator keypad. */
+    private fun keypad(text: String) = text.forEach { c ->
+        val tag = when (c) { '.' -> "key_dot"; '+' -> "key_op_+"; '=' -> "key_equals"; else -> "key_$c" }
+        compose.onNodeWithTag(tag).performClick()
+    }
+
+    /** Opens a picker row's bottom sheet, chooses [option] and waits for the sheet to close. */
+    private fun pick(selectorTag: String, option: String) {
+        compose.onNodeWithTag(selectorTag).performClick()
+        compose.mainClock.advanceTimeBy(1_000); compose.waitForIdle()
+        // Same Robolectric quirk for the first touch in a newly opened sheet window.
+        compose.onAllNodesWithText(option).onLast().performSemanticsAction(SemanticsActions.OnClick)
+        compose.mainClock.advanceTimeBy(1_000); compose.waitForIdle()
+        compose.onNodeWithTag(selectorTag).onChild().assertTextContains(option, substring = true)
+    }
+
+    private fun openFromDrawer(route: String) {
+        waitFor("open_drawer")
+        compose.onNodeWithTag("open_drawer").performClick()
+        waitFor("nav_$route")
+        compose.onNodeWithTag("nav_$route").performClick()
+    }
+
     @Test fun firstRunAddAccountThenExpenseUpdatesDashboard() {
         waitFor("welcome_add_account")
         compose.onNodeWithTag("welcome_add_account").performClick()
@@ -94,17 +124,17 @@ class CriticalJourneysTest {
         waitForText(egp(100_000))
 
         compose.onNodeWithTag("dashboard_add").performClick()
-        waitFor("amount")
-        compose.onNodeWithTag("amount").performTextInput("250.50")
+        waitFor("key_2")
+        keypad("250.50")
         compose.onNodeWithTag("note").performTextInput("Coffee beans")
-        compose.onNodeWithTag("save").performScrollTo().performClick()
+        compose.onNodeWithTag("save").performClick()
 
         waitForText(egp(74_950))
         compose.waitUntil(10_000) { runBlocking { db.transactionDao().count() } == 1 }
         assertEquals("Coffee beans", runBlocking { db.transactionDao().get(1)!!.note })
+        assertEquals(25_050L, runBlocking { db.transactionDao().get(1)!!.amountMinor })
+        compose.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("expense_EGP"))
         compose.onNodeWithTag("expense_EGP").assertExists()
-        val stored = runBlocking { db.transactionDao().count() }
-        assertEquals(1, stored)
     }
 
     @Test fun invalidAmountShowsErrorAndSavesNothing() {
@@ -113,45 +143,120 @@ class CriticalJourneysTest {
         addAccount("Wallet", "0")
         waitFor("dashboard_add")
         compose.onNodeWithTag("dashboard_add").performClick()
-        waitFor("amount")
-        compose.onNodeWithTag("save").performScrollTo().performClick()
+        waitFor("save")
+        compose.onNodeWithTag("save").performClick()
         waitFor("form_error")
         assertEquals(0, runBlocking { db.transactionDao().count() })
+    }
+
+    @Test fun calculatorResultIsSaved() {
+        waitFor("welcome_add_account")
+        compose.onNodeWithTag("welcome_add_account").performClick()
+        addAccount("Wallet", "100")
+        waitFor("dashboard_add")
+        compose.onNodeWithTag("dashboard_add").performClick()
+        waitFor("key_1")
+        keypad("12+3=")
+        compose.onNodeWithTag("amount", useUnmergedTree = true).assertTextContains("15", substring = true)
+        compose.onNodeWithTag("save").performClick()
+        compose.waitUntil(10_000) { runBlocking { db.transactionDao().count() } == 1 }
+        assertEquals(1_500L, runBlocking { db.transactionDao().get(1)!!.amountMinor })
     }
 
     @Test fun transferBetweenAccountsMovesMoney() {
         waitFor("welcome_add_account")
         compose.onNodeWithTag("welcome_add_account").performClick()
         addAccount("Cash", "500")
-        waitFor("nav_accounts")
-        compose.onNodeWithTag("nav_accounts").performClick()
+        openFromDrawer("accounts")
         waitFor("add_account")
         compose.onNodeWithTag("add_account").performClick()
         addAccount("Bank", "0")
 
-        waitFor("nav_transactions")
-        compose.onNodeWithTag("nav_transactions").performClick()
+        openFromDrawer("transactions")
         waitFor("add_transaction")
         compose.onNodeWithTag("add_transaction").performClick()
         waitFor("mode_TRANSFER")
-        // Robolectric drops injected touches on this M3 segmented button when it is the first control
-        // touched on a freshly opened screen; the control's own click action is the same code path.
-        compose.onNodeWithTag("mode_TRANSFER").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag("mode_TRANSFER").performClick()
         compose.onNodeWithTag("mode_TRANSFER").assertIsSelected()
-        compose.onNodeWithTag("amount").performTextInput("200")
-        compose.onNodeWithTag("account_selector").performClick()
-        compose.onAllNodesWithText("Cash (EGP)").onLast().performClick()
-        compose.onNodeWithTag("to_account_selector").performClick()
-        compose.onAllNodesWithText("Bank (EGP)").onLast().performClick()
-        compose.onNodeWithTag("save").performScrollTo().performClick()
+        keypad("200")
+        pick("account_selector", "Cash (EGP)")
+        pick("to_account_selector", "Bank (EGP)")
+        compose.onNodeWithTag("save").performClick()
 
         compose.waitUntil(10_000) { runBlocking { db.transactionDao().count() } == 2 }
         val balances = runBlocking { db.accountDao().allWithBalances() }.associate { it.account.name to it.balanceMinor }
         assertEquals(30_000L, balances["Cash"])
         assertEquals(20_000L, balances["Bank"])
 
-        waitFor("nav_accounts")
-        compose.onNodeWithTag("nav_accounts").performClick()
+        openFromDrawer("accounts")
         waitForText(egp(20_000))
+    }
+
+    @Test fun detailScreenDeletesTransaction() {
+        waitFor("welcome_add_account")
+        compose.onNodeWithTag("welcome_add_account").performClick()
+        addAccount("Wallet", "100")
+        waitFor("dashboard_add")
+        compose.onNodeWithTag("dashboard_add").performClick()
+        waitFor("key_5")
+        keypad("5")
+        compose.onNodeWithTag("save").performClick()
+        compose.waitUntil(10_000) { runBlocking { db.transactionDao().count() } == 1 }
+
+        openFromDrawer("transactions")
+        waitFor("tx_1")
+        // Robolectric can drop the first injected touch after the drawer closes; the row's own
+        // click action is the same code path a tap triggers.
+        compose.onNodeWithTag("tx_1").performSemanticsAction(SemanticsActions.OnClick)
+        waitFor("detail_amount")
+        compose.onNodeWithTag("detail_amount").assertTextContains(egp(-500).replace("-", ""), substring = true)
+        compose.onNodeWithTag("delete").performClick()
+        waitFor("confirm")
+        compose.onNodeWithTag("confirm").performClick()
+        compose.waitUntil(10_000) { runBlocking { db.transactionDao().count() } == 0 }
+        waitFor("add_transaction")
+    }
+}
+
+@OptIn(ExperimentalTestApi::class)
+@HiltAndroidTest
+@RunWith(RobolectricTestRunner::class)
+@Config(application = HiltTestApplication::class, qualifiers = "w411dp-h891dp")
+class OnboardingTest {
+    @get:Rule(order = 0) val hilt = HiltAndroidRule(this)
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
+    @Inject lateinit var db: AppDatabase
+
+    @Before fun setUp() { hilt.inject() }
+
+    @Test fun firstLaunchShowsOnboardingOnce() {
+        compose.waitUntilAtLeastOneExists(hasTestTag("onboarding_next"), 10_000)
+        compose.onNodeWithTag("onboarding_skip").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("welcome_add_account"), 10_000)
+        compose.waitUntil(10_000) { runBlocking { db.settingsDao().get("onboarded") } == "true" }
+    }
+}
+
+@OptIn(ExperimentalTestApi::class)
+@HiltAndroidTest
+@RunWith(RobolectricTestRunner::class)
+@Config(application = HiltTestApplication::class, qualifiers = "ar-ldrtl-w411dp-h891dp")
+class ArabicRtlTest {
+    @get:Rule(order = 0) val hilt = HiltAndroidRule(this)
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
+    @Inject lateinit var db: AppDatabase
+
+    @Before fun setUp() {
+        hilt.inject()
+        runBlocking { db.settingsDao().put(AppSettingEntity("onboarded", "true")) }
+    }
+
+    @Test fun drawerAndTitlesAreArabicAndRightToLeft() {
+        compose.waitUntilAtLeastOneExists(hasTestTag("open_drawer"), 10_000)
+        assertEquals(android.util.LayoutDirection.RTL, compose.activity.window.decorView.layoutDirection)
+        compose.onNodeWithTag("open_drawer").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("المعاملات المجدولة"), 10_000)
+        compose.onNodeWithTag("nav_settings").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("features_card"), 10_000)
     }
 }
