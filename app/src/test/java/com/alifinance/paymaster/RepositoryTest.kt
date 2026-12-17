@@ -12,6 +12,7 @@ import com.alifinance.paymaster.core.database.entity.ScheduledTransactionEntity
 import com.alifinance.paymaster.core.database.entity.TransactionType
 import com.alifinance.paymaster.data.TransactionDraft
 import com.alifinance.paymaster.data.TransactionFilter
+import com.alifinance.paymaster.data.TransactionSort
 import com.alifinance.paymaster.data.TransferDraft
 import com.alifinance.paymaster.data.ValidationException
 import com.alifinance.paymaster.domain.BudgetState
@@ -106,6 +107,28 @@ class RepositoryTest {
         assertEquals(1, env.transactions.rows(TransactionFilter(minAmountMinor = 1_500, maxAmountMinor = 2_500)).size)
         // LIKE wildcards in user input are treated literally.
         assertEquals(0, env.transactions.rows(TransactionFilter(query = "%")).size)
+    }
+
+    @Test fun sortOrders() = runTest {
+        val a = env.account("Cash")
+        expense(a, 3_000, date = today.minusDays(2), note = "old-big")
+        expense(a, 1_000, date = today, note = "new-small")
+        expense(a, 2_000, date = today.minusDays(1), note = "mid")
+        fun notes(sort: TransactionSort) = kotlinx.coroutines.runBlocking { env.transactions.rows(TransactionFilter(sort = sort)).map { it.note } }
+        assertEquals(listOf("new-small", "mid", "old-big"), notes(TransactionSort.DATE_DESC))
+        assertEquals(listOf("old-big", "mid", "new-small"), notes(TransactionSort.DATE_ASC))
+        assertEquals(listOf("old-big", "mid", "new-small"), notes(TransactionSort.AMOUNT_DESC))
+        assertEquals(listOf("new-small", "mid", "old-big"), notes(TransactionSort.AMOUNT_ASC))
+        // Sorting composes with filters.
+        assertEquals(listOf("mid", "new-small"), env.transactions.rows(TransactionFilter(sort = TransactionSort.AMOUNT_DESC, maxAmountMinor = 2_000)).map { it.note })
+    }
+
+    @Test fun observeRowFollowsEditsAndDeletion() = runTest {
+        val a = env.account("Cash")
+        val id = expense(a, 1_000, note = "x")
+        assertEquals(1_000L, env.transactions.observeRow(id).first()!!.amountMinor)
+        env.transactions.delete(id)
+        assertEquals(null, env.transactions.observeRow(id).first())
     }
 
     @Test fun deletingCategoryKeepsTransactionsUncategorized() = runTest {

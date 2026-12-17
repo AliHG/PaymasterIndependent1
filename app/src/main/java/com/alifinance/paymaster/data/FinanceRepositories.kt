@@ -20,6 +20,7 @@ import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 class ValidationException(val reason: Reason) : IllegalArgumentException(reason.name) {
     enum class Reason {
@@ -110,6 +111,7 @@ data class TransactionFilter(
     val to: LocalDate? = null,
     val minAmountMinor: Long? = null,
     val maxAmountMinor: Long? = null,
+    val sort: TransactionSort = TransactionSort.DATE_DESC,
 ) {
     val isActive: Boolean
         get() = query.isNotBlank() || types.isNotEmpty() || accountId != null || categoryId != null ||
@@ -137,11 +139,19 @@ data class TransactionFilter(
         val sql = buildString {
             append(TX_ROW_SELECT)
             if (where.isNotEmpty()) append(" WHERE ").append(where.joinToString(" AND "))
-            append(TX_ORDER)
+            append(sort.orderBy)
             if (limit != null) append(" LIMIT ").append(limit)
         }
         return SimpleSQLiteQuery(sql, args.toTypedArray())
     }
+}
+
+/** Sort orders offered on the transactions list; the default matches [TX_ORDER]. */
+enum class TransactionSort(val orderBy: String) {
+    DATE_DESC(TX_ORDER),
+    DATE_ASC(" ORDER BY t.date ASC, t.created_at ASC, t.id ASC"),
+    AMOUNT_DESC(" ORDER BY t.amount_minor DESC, t.date DESC, t.id DESC"),
+    AMOUNT_ASC(" ORDER BY t.amount_minor ASC, t.date DESC, t.id DESC"),
 }
 
 /** Input for creating or editing an income/expense entry. */
@@ -180,6 +190,9 @@ class TransactionRepository @Inject constructor(
 
     fun observeRecent(limit: Int = 10) = dao.observeRecent(limit)
     fun observeFiltered(filter: TransactionFilter): Flow<List<TransactionRow>> = dao.observeRows(filter.toQuery())
+    /** One list row by transaction id; emits null once it is deleted. */
+    fun observeRow(id: Long): Flow<TransactionRow?> =
+        dao.observeRows(androidx.sqlite.db.SimpleSQLiteQuery("$TX_ROW_SELECT WHERE t.id = ?", arrayOf<Any>(id))).map { it.firstOrNull() }
     suspend fun rows(filter: TransactionFilter): List<TransactionRow> = dao.rows(filter.toQuery())
     fun observeForAccount(accountId: Long) = dao.observeForAccount(accountId)
     fun observeForProject(projectId: Long) = dao.observeForProject(projectId)
