@@ -22,6 +22,7 @@ data class AppSettings(
     val notifyBudgets: Boolean = true,
     /** Hide amounts on the dashboard until tapped. */
     val hideBalances: Boolean = false,
+    val background: String? = null,
     /** Blocks screenshots and hides content in the recent-apps screen. */
     val secureScreen: Boolean = false,
     val onboarded: Boolean = false,
@@ -40,6 +41,7 @@ class SettingsRepository @Inject constructor(private val dao: SettingsDao) {
             notifyScheduled = m[KEY_NOTIFY_SCHEDULED]?.toBoolean() ?: true,
             notifyBudgets = m[KEY_NOTIFY_BUDGETS]?.toBoolean() ?: true,
             hideBalances = m[KEY_HIDE_BALANCES]?.toBoolean() ?: false,
+            background = m[KEY_BACKGROUND],
             secureScreen = m[KEY_SECURE_SCREEN]?.toBoolean() ?: false,
             onboarded = m[KEY_ONBOARDED]?.toBoolean() ?: false,
         )
@@ -64,6 +66,7 @@ class SettingsRepository @Inject constructor(private val dao: SettingsDao) {
     suspend fun setHideBalances(v: Boolean) = put(KEY_HIDE_BALANCES, v.toString())
     suspend fun setSecureScreen(v: Boolean) = put(KEY_SECURE_SCREEN, v.toString())
     suspend fun setOnboarded() = put(KEY_ONBOARDED, "true")
+    suspend fun setBackground(name: String) = put(KEY_BACKGROUND, name)
 
     suspend fun getRaw(key: String): String? = dao.get(key)
     suspend fun putRaw(key: String, value: String) = put(key, value)
@@ -83,6 +86,7 @@ class SettingsRepository @Inject constructor(private val dao: SettingsDao) {
         const val KEY_HIDE_BALANCES = "hide_balances"
         const val KEY_SECURE_SCREEN = "secure_screen"
         const val KEY_ONBOARDED = "onboarded"
+        const val KEY_BACKGROUND = "background"
         const val KEY_BUDGET_ALERT_PREFIX = "budget_alert_"
     }
 }
