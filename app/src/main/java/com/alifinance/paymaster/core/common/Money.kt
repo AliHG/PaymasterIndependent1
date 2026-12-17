@@ -36,7 +36,8 @@ object Money {
         val value = cleaned.toBigDecimalOrNull() ?: return null
         val digits = fractionDigits(currencyCode)
         if (value.scale() > digits && value.stripTrailingZeros().scale() > digits) return null
-        return runCatching { value.setScale(digits, RoundingMode.UNNECESSARY).unscaledValue().longValueExact() }.getOrNull()
+        // BigDecimal.longValueExact exists on every API level; BigInteger.longValueExact needs API 31.
+        return runCatching { value.setScale(digits, RoundingMode.UNNECESSARY).movePointRight(digits).longValueExact() }.getOrNull()
     }
 
     /** Decides which of ',' and '.' is the decimal separator. */

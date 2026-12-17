@@ -21,9 +21,9 @@
     <string name="auto_post_hint">عند الإيقاف: تصلك تذكرة وتسجلها بنفسك</string>
     <string name="available_credit">الائتمان المتاح</string>
     <string name="back">رجوع</string>
-    <string name="backup_contents">يحتوي على %1$d حسابات، %2$d معاملات، %3$d ميزانيات، %4$d أهداف، %5$d مشاريع، %6$d مرفقات.</string>
+    <string name="backup_contents">الحسابات: %1$d · المعاملات: %2$d · الميزانيات: %3$d · الأهداف: %4$d · المشاريع: %5$d · المرفقات: %6$d</string>
     <string name="backup_created_at">تاريخ الإنشاء: %1$s</string>
-    <string name="backup_done">تم حفظ النسخة الاحتياطية (%1$d معاملات، %2$d حسابات).</string>
+    <string name="backup_done">تم حفظ النسخة الاحتياطية. المعاملات: %1$d · الحسابات: %2$d</string>
     <string name="backup_err_checksum">ملف النسخة الاحتياطية تالف (عدم تطابق المجموع الاختباري). لم يتم تغيير أي شيء.</string>
     <string name="backup_err_corrupt">قاعدة البيانات داخل النسخة لم تجتز فحص السلامة. لم يتم تغيير أي شيء.</string>
     <string name="backup_err_format">هذه النسخة بتنسيق أحدث. حدّث التطبيق أولاً.</string>
@@ -145,7 +145,7 @@
     <string name="expense_breakdown">أين ذهب المال</string>
     <string name="expenses">المصروفات</string>
     <string name="export_csv">تصدير CSV</string>
-    <string name="export_done">تم تصدير %1$d معاملة.</string>
+    <string name="export_done">اكتمل التصدير. المعاملات: %1$d</string>
     <string name="export_failed">فشل التصدير. %1$s</string>
     <string name="filters">التصفية</string>
     <string name="freq_daily">يومي</string>
@@ -241,7 +241,7 @@
     <string name="restore_backup_desc">اختر ملف ‎.pmbackup‎. يتم فحصه بالكامل قبل تغيير أي شيء على هذا الجهاز، وتؤكد قبل استبدال بياناتك.</string>
     <string name="restore_done_msg">تمت استعادة بياناتك. سيُعاد تشغيل التطبيق لتحميلها.</string>
     <string name="restore_done_title">اكتملت الاستعادة</string>
-    <string name="results_count">%1$d نتيجة</string>
+    <string name="results_count">النتائج: %1$d</string>
     <string name="resume">استئناف</string>
     <string name="retry">إعادة المحاولة</string>
     <string name="save">حفظ</string>

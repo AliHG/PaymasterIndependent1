@@ -22,9 +22,9 @@
     <string name="auto_post_hint">Off: you get a reminder and post it yourself</string>
     <string name="available_credit">Available credit</string>
     <string name="back">Back</string>
-    <string name="backup_contents">Contains %1$d accounts, %2$d transactions, %3$d budgets, %4$d goals, %5$d projects, %6$d attachments.</string>
+    <string name="backup_contents">Accounts: %1$d · Transactions: %2$d · Budgets: %3$d · Goals: %4$d · Projects: %5$d · Attachments: %6$d</string>
     <string name="backup_created_at">Created: %1$s</string>
-    <string name="backup_done">Backup saved (%1$d transactions, %2$d accounts).</string>
+    <string name="backup_done">Backup saved. Transactions: %1$d · Accounts: %2$d</string>
     <string name="backup_err_checksum">The backup file is damaged (checksum mismatch). Nothing was changed.</string>
     <string name="backup_err_corrupt">The database inside the backup failed integrity checks. Nothing was changed.</string>
     <string name="backup_err_format">This backup was made with a newer backup format. Update the app first.</string>
@@ -146,7 +146,7 @@
     <string name="expense_breakdown">Where the money went</string>
     <string name="expenses">Expenses</string>
     <string name="export_csv">Export CSV</string>
-    <string name="export_done">Exported %1$d transactions.</string>
+    <string name="export_done">Export complete. Transactions: %1$d</string>
     <string name="export_failed">Export failed. %1$s</string>
     <string name="filters">Filters</string>
     <string name="freq_daily">Daily</string>
@@ -242,7 +242,7 @@
     <string name="restore_backup_desc">Pick a .pmbackup file. It is fully checked before anything on this device changes, and you confirm before it replaces your data.</string>
     <string name="restore_done_msg">Your data was restored. The app will restart to load it.</string>
     <string name="restore_done_title">Restore complete</string>
-    <string name="results_count">%1$d results</string>
+    <string name="results_count">Results: %1$d</string>
     <string name="resume">Resume</string>
     <string name="retry">Retry</string>
     <string name="save">Save</string>
